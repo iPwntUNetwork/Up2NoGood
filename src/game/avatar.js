@@ -152,8 +152,13 @@ const shinMesh = (side) => parts(b => {
   b.box('plain', side * .056, -.432, -.058, .012, .012, .064, LOOK.shoeO);                            // the orange zip tie
 });
 
+/* rig measurements, in body space: the hip line, and the two bones of a leg.
+   The seated pose is worked out from these, so a change up here moves the rider too. */
+const HIP = .930, BONE = [.428, .495], REACH = .548;
+
 export function buildAvatar(scene) {
   const root = new THREE.Group(); root.name = 'player_body'; root.visible = false;
+  root.rotation.order = 'YXZ';                     // so a bike's lean rolls the body, not the yaw
   scene.add(root);
 
   /* hips and the waistband of the shorts */
@@ -177,7 +182,9 @@ export function buildAvatar(scene) {
   /* the hood lump sits behind the neck: shift the geometry back */
   torso.children.forEach(m => { });
   if (!LITE) { const pony = decal(.032, .032, poloTex()); pony.position.set(.068, 1.238, .148); torso.add(pony); }
-  root.add(torso);
+  /* the chest turns about the waist, not about the feet: everything above the hips lives in here */
+  const chest = new THREE.Group(); chest.name = 'p_chest'; chest.position.y = HIP; chest.add(torso); torso.position.y = -HIP;
+  root.add(chest);
 
   /* head: neck, skull, ears, hair, cap, sunglasses, bandana. Local 0 = shoulder top. */
   const head = new THREE.Group(); head.name = 'p_head'; head.position.set(0, 1.430, 0);
@@ -274,15 +281,80 @@ export function buildAvatar(scene) {
   }
   if (!LITE) { const nat = decal(.046, .011, nauticaTex()); nat.position.set(-.100, -.240, .050); nat.rotation.y = -.4; legs[0].th.add(nat); }
 
+  /* ---------- riding: sit the body on the seat, feet on the pegs, hands on the bars ----------
+     The bike hands us the seat, grip and pedal points in its own frame (from SPEC in rides.js),
+     so the pose is solved from geometry rather than eyeballed. */
+  const KH = .13;                                   // the bike model floats this far over the road
+  const toBody = v => [-v[2], v[1] + KH, v[0]];     // bike space (x forward) → body space (z forward)
+
+  /* two bones from the hip to the foot, knee forward. Feet land where the pedals are. */
+  function legTo(leg, foot) {
+    const dy = foot[1] - HIP, dz = foot[2];
+    const d = Math.max(.12, Math.min(BONE[0] + BONE[1] - .01, Math.hypot(dy, dz)));
+    const [L1, L2] = BONE;
+    const knee = Math.PI - Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2))));
+    const line = Math.atan2(dz, -dy);                                  // 0 = straight down, + forward
+    const hipA = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))));
+    leg.th.rotation.x = -(line + hipA);
+    leg.sh.rotation.x = knee;
+  }
+  /* point a whole arm at a grip: rotation.z takes it sideways, rotation.x forward. The arm is
+     rigid, so a short reach is taken out of the sleeve rather than by growing an elbow. */
+  function armTo(arm, shoulder, hand) {
+    const dx = hand[0] - shoulder[0], dy = hand[1] - shoulder[1], dz = hand[2] - shoulder[2];
+    const d = Math.max(.05, Math.hypot(dx, dy, dz));
+    arm.scale.setScalar(Math.max(.55, Math.min(1.12, d / REACH)));
+    arm.rotation.z = Math.asin(Math.max(-1, Math.min(1, dx / d)));
+    arm.rotation.x = Math.atan2(-dz, -dy);
+    arm.rotation.y = 0;
+  }
+
   const A = {
-    root, torso, head, cap, arms, legs,
+    root, chest, torso, head, cap, arms, legs,
     outfit: ['Old Souls cap', 'Burberry BE4291 sunglasses', 'skull bandana', 'Ralph Lauren Polo hoody', 'Nautica shorts', 'Off-White 3.0s'],
     t: 0, ph: 0, visible: false,
-    update(dt, P, mode) {
+    update(dt, P, mode, pose) {
       A.t += dt;
-      const show = mode === 'walk' || mode === 'idle';
+      const riding_ = mode === 'ride' && !!pose;
+      const show = mode === 'walk' || mode === 'idle' || riding_;
       if (root.visible !== show) root.visible = show;
       if (!show) { A.mode = mode; return; }
+
+      /* ---------- seated on a bike, or standing on a scooter ---------- */
+      if (riding_) {
+        const spec = pose.spec || {}, seated = (spec.rider || 'seated') === 'seated';
+        const seat = toBody(spec.seat || [-.22, .99, 0]);
+        const deck = (spec.feet && spec.feet[0]) || [.08, .215, .04];
+        const base = seated ? seat[1] - HIP : toBody(deck)[1];
+        root.position.set(P.x, P.y + base, P.z);
+        root.rotation.y = Math.PI - P.yaw;
+        root.rotation.z = pose.lean || 0;             // lean with the bike, roll about its axis
+        root.rotation.x = 0;
+        /* lean the chest in over the bars; a scooter rider stands up straight */
+        const lean = seated ? .22 : .06;
+        chest.rotation.x = lean; chest.rotation.z = 0;
+        const ct = Math.cos(lean), st = Math.sin(lean);
+        /* body space → chest space (the chest is the body above the waist, turned by `lean`) */
+        const toChest = v => { const y = v[1] - HIP, z = v[2]; return [v[0], y * ct + z * st, -y * st + z * ct]; };
+        for (let i = 0; i < 2; i++) {
+          const sgn = i ? 1 : -1, foot = toBody((spec.feet || [])[i] || (i ? [-.12, .32, -.14] : [.12, .32, .14]));
+          legTo(legs[i], [foot[0], foot[1] - base + .0, foot[2]]);
+          const hand = toBody((spec.hands || [])[i] || [.16, 1.1, .29 * sgn]);
+          const sh = toChest([sgn * .178, 1.362, .004]);
+          armTo(arms[i], sh, toChest(hand));
+        }
+        /* head up, looking where you are going */
+        head.rotation.x = -.10; head.rotation.y = 0;
+        A.mode = mode;
+        return;
+      }
+
+      /* ---------- on foot ---------- */
+      if (A.mode === 'ride') {                        // undo the ride pose
+        root.rotation.z = root.rotation.x = 0;
+        chest.rotation.x = chest.rotation.z = 0;
+        for (const a of arms) { a.scale.setScalar(1); a.rotation.x = 0; }
+      }
       const sp = Math.hypot(P.vx || 0, P.vz || 0);
       root.rotation.y = Math.PI - P.yaw;
       const walk = Math.min(1, sp / 3.1);
@@ -296,8 +368,8 @@ export function buildAvatar(scene) {
         arms[i].rotation.x = -s * d * amp * .82;
         arms[i].rotation.z = d * (.05 + Math.sin(A.t * 1.1 + i) * .012);
       }
-      torso.rotation.x = walk * .10 + Math.sin(A.t * 1.5) * .008;
-      torso.rotation.z = s * .028 * walk;
+      chest.rotation.x = walk * .10 + Math.sin(A.t * 1.5) * .008;
+      chest.rotation.z = s * .028 * walk;
       head.rotation.x = -walk * .06 + Math.sin(A.t * 1.2) * .01;
       head.rotation.y = Math.sin(A.t * .45) * .18 * (1 - walk);
       root.position.set(P.x, P.y + Math.abs(s) * .032 * walk, P.z);
