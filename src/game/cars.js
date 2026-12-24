@@ -6,7 +6,7 @@
       was parked is left empty.
    The car physics is the bicycle model from src/game/ride.js with four wheels and more
    weight; the walker's own movement is overwritten every frame while you are in the car. */
-import { THREE, Batch, MAT, th, phys } from '../core.js';
+import { THREE, Batch, MAT, th, phys, shade } from '../core.js';
 import { LITE } from '../quality.js';
 import { toast, blink } from './state.js';
 import { charge, nearestCopDist } from './police.js';
@@ -27,41 +27,218 @@ export const stealing = () => anim ? anim.said : null;
 
 /* ---------- the model ---------- */
 const geoCache = new Map();
-function carGeos(colour, van) {
-  const key = colour + (van ? 'v' : 'c');
-  if (geoCache.has(key)) return geoCache.get(key);
-  const b = new Batch('car'); b.chunked = false;
-  const L = van ? 5.1 : 4.5, W = van ? 2.02 : 1.86;
-  const DARK = '#1b1f22', GLASS = '#26303a';
-  if (van) {
-    b.box('plain', .05, .42, 0, L * .96, 1.6, W, colour);                          // box body
-    b.box('plain', L * .34, 1.18, 0, .1, .62, W * .86, GLASS);                     // windscreen
-    b.box('glow', L * .49, .72, W * .34, .06, .16, .3, '#fff6d8');                 // headlights
-    b.box('glow', L * .49, .72, -W * .34, .06, .16, .3, '#fff6d8');
-    b.box('glow', -L * .49, .9, W * .36, .05, .3, .22, '#ff4a3a');                 // tail lights
-    b.box('glow', -L * .49, .9, -W * .36, .05, .3, .22, '#ff4a3a');
-  } else {
-    b.box('plain', .05, .42, 0, L * .96, .62, W, colour);                          // sills / lower body
-    b.box('plain', -.12, 1.0, 0, L * .5, .46, W * .94, GLASS);                     // glasshouse
-    b.box('plain', -.12, 1.44, 0, L * .46, .1, W * .9, colour);                    // roof
-    b.box('plain', .05, .34, 0, L * .9, .18, W * 1.01, DARK);                      // skirt
-    b.box('plain', L * .3, .98, 0, L * .3, .1, W * .8, colour);                    // bonnet line
-    b.box('glow', L * .47, .74, W * .33, .06, .13, .3, '#fff6d8');
-    b.box('glow', L * .47, .74, -W * .33, .06, .13, .3, '#fff6d8');
-    b.box('glow', -L * .47, .76, W * .33, .05, .12, .26, '#ff4a3a');
-    b.box('glow', -L * .47, .76, -W * .33, .05, .12, .26, '#ff4a3a');
+/* ---------- the shape of a car ----------
+   A car is lofted from cross-sections along its length, so the bonnet, screen rake, roof and boot
+   are one surface: [x, sillY, sillHalfW, beltY, beltHalfW, topY, topHalfW]. The belt is the widest
+   line (the shoulder), the top is the roof edge or the bonnet edge, whichever the section is.
+   Between sections the ring is split into a dark valance, the painted flank, the window band and
+   the roof, so glass is painted into the body instead of being a separate box. */
+const CARS = {
+  sedan: {
+    L: 4.5, W: 1.86,
+    body: [
+      [-2.25, .56, .34, .86, .44, .96, .34],
+      [-2.16, .40, .58, .88, .72, 1.02, .62],
+      [-2.05, .36, .72, .90, .84, 1.04, .78],
+      [-1.90, .34, .80, .91, .89, 1.05, .84],
+      [-1.70, .56, .82, .92, .91, 1.05, .85],
+      [-1.44, .68, .83, .93, .92, 1.05, .86],
+      [-1.18, .50, .83, .93, .92, 1.06, .87],
+      [-1.06, .34, .83, .94, .92, 1.07, .87],
+      [-0.98, .34, .83, .94, .92, 1.33, .85],
+      [-0.88, .34, .83, .94, .92, 1.46, .82],
+      [-0.44, .34, .83, .94, .92, 1.48, .81],
+      [-0.16, .34, .83, .94, .92, 1.48, .81],
+      [0.08, .34, .83, .94, .92, 1.48, .81],
+      [0.44, .34, .83, .94, .92, 1.47, .80],
+      [0.58, .34, .83, .94, .92, 1.44, .79],
+      [0.76, .34, .83, .94, .92, 1.26, .82],
+      [1.00, .36, .83, .95, .91, 1.08, .87],
+      [1.20, .52, .82, .95, .91, 1.06, .89],
+      [1.44, .68, .82, .95, .91, 1.05, .90],
+      [1.68, .56, .82, .95, .91, 1.05, .90],
+      [1.88, .36, .80, .94, .90, 1.04, .88],
+      [2.05, .34, .72, .92, .84, 1.02, .80],
+      [2.16, .40, .58, .90, .70, .99, .62],
+      [2.25, .56, .34, .88, .44, .96, .34],
+    ],
+    glass: [[-1.06, .98]],
+    pillars: [[-0.16, .08], [0.44, .58]],
+    lamp: { f: [1.98, .84, .74, .26, .12, .18], r: [-1.98, .96, .80, .20, .15, .18] },
+    grille: [2.17, .76, .13, .56], plate: [2.19, .56], mirror: [.66, 1.00, .92, .15, .09, .12],
+    handle: [-.42, .22, .86, .92],
+  },
+  hatch: {
+    L: 4.05, W: 1.82,
+    body: [
+      [-2.00, .54, .30, .88, .42, .98, .32],
+      [-1.94, .38, .56, .90, .70, 1.16, .60],
+      [-1.82, .34, .70, .92, .83, 1.34, .74],
+      [-1.66, .34, .78, .93, .88, 1.48, .82],
+      [-1.20, .34, .81, .94, .90, 1.51, .83],
+      [-0.60, .34, .82, .94, .91, 1.52, .82],
+      [-0.10, .34, .82, .94, .91, 1.52, .82],
+      [0.40, .34, .82, .94, .91, 1.51, .81],
+      [0.54, .34, .82, .94, .91, 1.47, .80],
+      [0.70, .34, .82, .94, .91, 1.26, .83],
+      [0.94, .36, .81, .95, .90, 1.06, .87],
+      [1.14, .52, .80, .95, .90, 1.05, .89],
+      [1.30, .68, .80, .95, .90, 1.04, .90],
+      [1.52, .56, .79, .95, .90, 1.04, .90],
+      [1.72, .36, .76, .94, .88, 1.03, .87],
+      [1.86, .34, .68, .92, .82, 1.01, .79],
+      [1.96, .40, .54, .90, .68, .98, .60],
+      [2.03, .54, .30, .88, .42, .94, .32],
+    ],
+    glass: [[-1.86, .96]],
+    pillars: [[-0.10, .06], [0.40, .54]],
+    lamp: { f: [1.79, .82, .70, .24, .12, .18], r: [-1.70, 1.14, .82, .16, .20, .18] },
+    grille: [1.96, .74, .12, .52], plate: [1.97, .55], mirror: [.62, .99, .90, .14, .09, .11],
+    handle: [-.36, .20, .86, .90],
+  },
+  van: {
+    L: 5.1, W: 2.02,
+    body: [
+      [-2.55, .54, .36, 1.55, .56, 2.00, .44],
+      [-2.46, .38, .74, 1.50, .94, 2.03, .90],
+      [-2.34, .32, .88, 1.44, 1.00, 2.05, .97],
+      [-1.86, .32, .90, 1.42, 1.01, 2.05, .98],
+      [-1.63, .68, .90, 1.42, 1.01, 2.05, .98],
+      [-1.40, .32, .90, 1.42, 1.01, 2.05, .98],
+      [1.16, .32, .90, 1.40, 1.01, 2.05, .98],
+      [1.30, .32, .90, 1.38, 1.01, 1.96, .98],
+      [1.58, .32, .90, 1.30, 1.01, 1.66, .96],
+      [1.90, .32, .88, 1.30, 1.00, 1.34, .93],
+      [2.18, .32, .84, 1.26, .96, 1.26, .88],
+      [2.38, .34, .72, 1.22, .86, 1.24, .78],
+      [2.50, .40, .66, 1.20, .80, 1.22, .70],
+      [2.55, .50, .58, 1.18, .72, 1.20, .60],
+    ],
+    glass: [[1.10, 1.98]],
+    pillars: [],
+    lamp: { f: [2.24, .92, .82, .24, .16, .20], r: [-2.42, 1.42, .88, .20, .50, .18] },
+    grille: [2.36, .74, .24, .70], plate: [2.39, .56], mirror: [1.52, 1.56, 1.01, .10, .28, .12],
+    handle: [-.34, null, 1.14, 1.01],
+  },
+};
+/* four sides and two caps of one cross-section */
+const ringOf = s => {
+  const [x, yb, wb, yB, wm, yT, wt] = s, yl = yb + .13, wl = wb + .02;
+  return [[x, yb, wb], [x, yl, wl], [x, yB, wm], [x, yT, wt], [x, yT, -wt], [x, yB, -wm], [x, yl, -wl], [x, yb, -wb]];
+};
+const SEG_C = [0, 1, 2, 3, 2, 1, 0, 0];    // 0 valance, 1 flank, 2 window band, 3 roof, 4 under
+/* how wide and how tall the body is at any point along it, so fittings sit in the panel */
+function surface(st) {
+  const lerp1 = (a, b, t) => a + (b - a) * t;
+  const section = x => {
+    let i = 0;
+    while (i < st.length - 2 && st[i + 1][0] < x) i++;
+    const A = st[i], B = st[i + 1], t = Math.max(0, Math.min(1, (x - A[0]) / ((B[0] - A[0]) || 1)));
+    return A.map((v, k) => k ? lerp1(v, B[k], t) : x);
+  };
+  return {
+    half: (x, y) => {
+      const q = section(x), [, yb, wb, yB, wm, yT, wt] = q;
+      if (y <= yb) return 0;
+      if (y < yB) return lerp1(wb, wm, (y - yb) / ((yB - yb) || 1));
+      return lerp1(wm, wt, Math.max(0, Math.min(1, (y - yB) / ((yT - yB) || 1))));
+    },
+    top: x => section(x)[5],
+    bottom: x => section(x)[1],
+  };
+}
+function carShell(b, spec, colour) {
+  const DARK = shade(colour, .62), UNDER = shade(colour, .40), GLASS = '#1e262d', TRIM = shade(colour, .80);
+  const st = spec.body, R = st.map(ringOf);
+  const inCabin = x => spec.glass.some(([a, c]) => x > a && x < c);
+  const isGlass = (x0, x1) => {
+    const m = (x0 + x1) / 2;
+    for (const [a, c] of spec.pillars) if (m > a && m < c) return false;
+    return inCabin(m);
+  };
+  const out = (a, c, d, e, C, mat, ref) => {
+    const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = e[0] - a[0], vy = e[1] - a[1], vz = e[2] - a[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const cx = (a[0] + c[0] + d[0] + e[0]) / 4 - ref[0], cy = (a[1] + c[1] + d[1] + e[1]) / 4 - ref[1], cz = (a[2] + c[2] + d[2] + e[2]) / 4 - ref[2];
+    if (nx * cx + ny * cy + nz * cz < 0) b.quad(mat, e, d, c, a, C); else b.quad(mat, a, c, d, e, C);
+  };
+  for (let i = 0; i < st.length - 1; i++) {
+    const A = R[i], B = R[i + 1], mid = [(st[i][0] + st[i + 1][0]) / 2, (st[i][1] + st[i + 1][5]) / 2, 0];
+    const gl = isGlass(st[i][0], st[i + 1][0]);
+    /* the windscreen and rear screen are the "roof" strip wherever the roofline is raked */
+    const rake = Math.abs(st[i + 1][5] - st[i][5]) > .05 && inCabin((st[i][0] + st[i + 1][0]) / 2);
+    for (let k = 0; k < 8; k++) {
+      const j = (k + 1) % 8, kind = SEG_C[k];
+      let C = colour, mat = 'plain';
+      if (kind === 0) C = DARK; else if (kind === 4) C = UNDER;
+      else if (kind === 2) { C = gl ? GLASS : colour; if (gl) mat = 'glass'; }
+      else if (k === 3 && rake) { C = GLASS; mat = 'glass'; }
+      out(A[k], A[j], B[j], B[k], C, mat, mid);
+    }
   }
+  /* the two ends: painted bodywork, bumper dark along the bottom */
+  const cap = (ring, x, dir) => {
+    const cy = ring.reduce((s, p) => s + p[1], 0) / ring.length, cz = 0;
+    const c = [x, cy, cz];
+    for (let k = 0; k < ring.length; k++) {
+      const a = ring[k], d = ring[(k + 1) % ring.length];
+      const my = (a[1] + d[1]) / 2;
+      const C = my < cy - .04 ? TRIM : colour;
+      const ux = a[0] - c[0], uy = a[1] - c[1], uz = a[2] - c[2], vx = d[0] - c[0], vy = d[1] - c[1], vz = d[2] - c[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (nx * dir < 0) b.tri('plain', c, d, a, C); else b.tri('plain', c, a, d, C);
+    }
+  };
+  cap(R[0], st[0][0] - .002, -1);
+  cap(R[R.length - 1], st[st.length - 1][0] + .002, 1);
+  /* lamps, plates and trim, set into the bodywork rather than hung on it */
+  const van = spec.L > 5, S = spec, F = S.lamp.f, Bk = S.lamp.r, SF = surface(st);
+  /* a lamp: its outer face is the body surface at that spot, so it can never float */
+  const lamp = (x, y, len, tall, deep, C, inset = .012) => {
+    const zc = SF.half(x, y) - inset;
+    for (const s of [1, -1]) b.box('glow', x, y - tall / 2, s * zc, len, tall, deep, C);
+  };
+  lamp(F[0], F[1], F[3], F[4], F[5], '#f6efd6');
+  lamp(F[0] - .01, F[1] - F[4] * .95, F[3] * .9, F[4] * .3, F[5] * .9, '#e09a34');
+  lamp(Bk[0], Bk[1], Bk[3], Bk[4], Bk[5], '#b81d16', .008);
+  for (const s of [1, -1]) {
+    const M = S.mirror;
+    b.box('plain', M[0], M[1], s * (M[2] + M[5] * .55), M[3], M[4], M[5], colour);
+    b.box('plain', M[0], M[1] - .02, s * (M[2] + .02), .05, .05, .06, '#2b3033');
+    const H1 = S.handle, hz = s * (H1[3] + .012);
+    b.box('plain', H1[0], H1[2], hz, .16, .032, .022, '#2b3033');
+    if (H1[1] !== null) b.box('plain', H1[1], H1[2], hz, .16, .032, .022, '#2b3033');
+  }
+  const G = S.grille, P = S.plate;
+  b.box('plain', G[0], G[1], 0, .09, G[2], G[3], '#191d20');
+  b.box('plain', P[0], P[1], 0, .04, .115, .36, '#e9eae4');
+  b.box('plain', Bk[0] - .02, P[1] + (van ? .02 : .03), 0, .04, .115, .36, '#e9eae4');
+  /* a thin dark rocker under each door, and the exhaust */
+  for (const s of [1, -1]) b.box('plain', van ? 0 : .05, .31, s * (van ? .80 : .72), van ? 4.2 : 3.4, .07, .08, '#1b1f22');
+  b.box('plain', Bk[0] + .12, .28, .42, .22, .07, .07, '#8c9298');
+}
+const kindOf = k => k === true ? 'van' : !k || k === false ? 'sedan' : (CARS[k] ? k : 'sedan');
+function carGeos(colour, kind) {
+  kind = kindOf(kind);
+  const key = colour + '|' + kind;
+  if (geoCache.has(key)) return geoCache.get(key);
+  const spec = CARS[kind], L = spec.L, W = spec.W;
+  const b = new Batch('car'); b.chunked = false;
+  carShell(b, spec, colour);
   const body = [...b.m].map(([k, B]) => [B.geo(), MAT[k] || MAT.plain]);
   const wb = new Batch('wheel'); wb.chunked = false;
-  wb.cyl('plain', 0, -.11, 0, .33, .22, '#15181b', 10);                                   // tyre
-  wb.cyl('plain', 0, -.13, 0, .17, .24, '#8f979c', 8);                                    // hub
+  wb.rev('plain', 0, 0, [[.245, -.11], [.30, -.105], [.328, -.07], [.33, 0], [.328, .07], [.30, .105], [.245, .11]], 14, '#16191c');
+  wb.rev('plain', 0, 0, [[.20, -.062], [.20, .062], [0, .062]], 12, '#b9c0c4');
+  wb.cyl('plain', 0, -.068, 0, .20, .012, '#c6ccd0', 12);
+  wb.cyl('plain', 0, .056, 0, .062, .012, '#4a5054', 8);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * 6.2832; wb.box('plain', Math.cos(a) * .125, .052, Math.sin(a) * .125, .07, .012, .05, '#7d8488'); }
   const wheel = [...wb.m].map(([k, B]) => [B.geo().rotateX(Math.PI / 2), MAT[k] || MAT.plain]);
   const made = { body, wheel, L, W };
   geoCache.set(key, made);
   return made;
 }
-function makeCar(colour, van) {
-  const m = carGeos(colour, van), g = new THREE.Group(); g.name = 'live_car';
+export function makeCar(colour, kind) {
+  const m = carGeos(colour, kind), g = new THREE.Group(); g.name = 'live_car';
   for (const [geo, mat] of m.body) { const o = new THREE.Mesh(geo, mat); o.castShadow = true; o.receiveShadow = true; g.add(o); }
   const wheels = [];
   for (const sx of [1, -1]) for (const sz of [1, -1]) {
@@ -70,18 +247,21 @@ function makeCar(colour, van) {
     hub.position.set(sx * m.L * .32, .33, sz * (m.W / 2 - .02));
     g.add(hub); wheels.push(hub);
   }
-  return { g, wheels, L: m.L, W: m.W };
+  return { g, wheels, L: m.L, W: m.W, kind: kindOf(kind) };
 }
 
 /* ---------- traffic ---------- */
 const TRAFFIC = LITE ? 5 : 12;
 function start(c) { try { step(c, 0, null, false); } catch (e) { } }
+/* what is on the road: mostly small cars, a few vans and hatches, in the usual Melbourne colours */
+const ROSTER = ['sedan', 'hatch', 'sedan', 'van', 'hatch', 'sedan', 'sedan', 'hatch', 'van', 'sedan', 'hatch', 'sedan'];
 function addCar(path, d) {
-  const colour = COLOURS[(cars.length * 3) % COLOURS.length], van = cars.length % 5 === 4;
-  const car = makeCar(colour, van);
+  const colour = COLOURS[(cars.length * 3) % COLOURS.length], kind = ROSTER[cars.length % ROSTER.length];
+  const car = makeCar(colour, kind);
+  const van = kind === 'van';
   car.d = d; car.v = 7; car.travel = 0;
   car.spec = { accel: 4.2, brake: 6, top: van ? 15 : 17.5, wheelbase: van ? 3.1 : 2.6, wheelRadius: .33 };
-  car.path = path; car.colour = colour; car.van = van; car.driver = true;
+  car.path = path; car.colour = colour; car.kind = kind; car.van = van; car.driver = true;
   scene.add(car.g);
   start(car);
   cars.push(car);
@@ -177,9 +357,9 @@ function vanish(place) {
   }
 }
 
-function mountCar(colour, van, x, z, heading, P) {
-  const car = makeCar(colour, van);
-  car.colour = colour; car.van = van; car.x = x; car.z = z; car.y = th(x, z); car.heading = heading;
+function mountCar(colour, kind, x, z, heading, P) {
+  const car = makeCar(colour, kind), van = car.kind === 'van';
+  car.colour = colour; car.kind = car.kind; car.van = van; car.x = x; car.z = z; car.y = th(x, z); car.heading = heading;
   car.v = 0; car.steer = 0; car.travel = 0; car.spec = { accel: 4.2, brake: 6, top: van ? 15 : 17.5, wheelbase: van ? 3.1 : 2.6, wheelRadius: .33 };
   car.g.position.set(x, car.y + KH, z); car.g.rotation.y = -heading;
   scene.add(car.g);
@@ -210,7 +390,7 @@ function tickAnim(dt, P) {
     respawn.push({ path: c.path, at: clock + 45 });
     const p = c.g.position;
     try { scene.remove(c.g); } catch (e) { }
-    mountCar(c.colour, c.van, p.x, p.z, c.heading, P);
+    mountCar(c.colour, c.kind, p.x, p.z, c.heading, P);
   } else {
     const pl = a.place;
     if (pl.taken || !pl) return;
@@ -221,7 +401,7 @@ function tickAnim(dt, P) {
       if (P) { P.x = me.x; P.z = me.z; P.y = me.y; P.yaw = me.heading + Math.PI / 2; P.vx = P.vz = 0; P.u = 0; }
       toast('Back in.', 1200);
       return;
-    } else { if (pl.row) vanish(pl); try { phys.kill(pl.edges); } catch (e) { } pl.taken = true; mountCar(pl.colour || COLOURS[0], !!pl.van, pl.x, pl.z, pl.rot || 0, P); }
+    } else { if (pl.row) vanish(pl); try { phys.kill(pl.edges); } catch (e) { } pl.taken = true; mountCar(pl.colour || COLOURS[0], pl.van ? 'van' : 'sedan', pl.x, pl.z, pl.rot || 0, P); }
   }
 }
 
