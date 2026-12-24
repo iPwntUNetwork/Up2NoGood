@@ -2,7 +2,8 @@
   "name": "melbourne",
   "version": "1.0.0",
   "scripts": {
-    "build": "node tools/build.mjs"
+    "build": "node tools/build.mjs",
+    "test:game": "node tools/game_test.mjs"
   },
   "keywords": [],
   "author": "",
