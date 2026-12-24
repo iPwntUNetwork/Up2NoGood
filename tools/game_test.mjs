@@ -183,6 +183,40 @@ T('being caught costs cash and clears the heat', () => {
   if (st.state.cash >= before) throw Error('no cash taken');
   if (st.cops !== 0) throw Error('officers still about');
 });
+/* ---------- the body ---------- */
+T('the player has a body, wearing all of it', () => {
+  const A = win.melbourneGame.avatar;
+  if (!A) throw Error('no avatar');
+  if (!A.root.visible) throw Error('body is hidden while standing still');
+  if (A.outfit.length !== 6) throw Error('outfit list: ' + A.outfit.join(', '));
+  let meshes = 0; A.root.traverse(o => { if (o.isMesh) meshes++; });
+  if (meshes < 10) throw Error('only ' + meshes + ' meshes');
+  const box = new THREE.Box3().setFromObject(A.root), size = new THREE.Vector3(); box.getSize(size);
+  console.log('   avatar', meshes, 'meshes, height', size.y.toFixed(3), 'm');
+  if (size.y < 1.62 || size.y > 1.95) throw Error('height ' + size.y.toFixed(2));
+  if (Math.abs(box.min.y - P.y) > .12) throw Error('feet at ' + (box.min.y - P.y).toFixed(2));
+});
+T('he faces the way he is walking', () => {
+  const A = win.melbourneGame.avatar;
+  P.yaw = .9; frames(2);
+  const want = Math.PI - .9, got = A.root.rotation.y;
+  if (Math.abs(Math.atan2(Math.sin(got - want), Math.cos(got - want))) > .01) throw Error('facing ' + got.toFixed(2) + ' wanted ' + want.toFixed(2));
+});
+T('he is not drawn sitting inside a car', () => {
+  const A = win.melbourneGame.avatar;
+  const row2 = [-262, 0, 62, 0, 1, 1, 1, '#fff', null];
+  row2.ims = [[{ setMatrixAt() { }, instanceMatrix: {} }, 0]];
+  win.melbourneGame.parked.push({ x: -262, z: 62, y: 0, rot: 0, van: false, colour: '#b8423a', edges: [], row: row2 });
+  if (win.melbourneGame.riding) { use(); frames(8); }
+  P.x = -260; P.z = 62; P.y = 0; frames(20);
+  use();
+  for (let i = 0; i < 30; i++) G.updateGame(.05, world);
+  if (!win.melbourneGame.driving) throw Error('not in the car');
+  if (A.root.visible) throw Error('the body is still standing in the street');
+  use(); frames(8);
+  if (!A.root.visible) throw Error('the body did not come back');
+});
+
 /* ---------- cars ---------- */
 T('traffic is driving around', () => {
   const list = win.melbourneGame.traffic;
@@ -194,7 +228,7 @@ T('traffic is driving around', () => {
 T('a moving car can be stolen, driver and all', () => {
   win.melbourneGame.state.wanted = 0;
   const c = win.melbourneGame.traffic[0];
-  P.x = c.x; P.z = c.z; P.y = c.y || 0; frames(6);
+  P.x = c.x; P.z = c.z; P.y = c.y || 0; frames(20);
   const p = document.getElementById('u2prompt');
   if (!/STEAL/.test(p.textContent)) throw Error('prompt: ' + p.textContent);
   use();
@@ -225,7 +259,7 @@ T('a parked car can be broken into', () => {
   row.ims = [[{ setMatrixAt() { blanked++; }, instanceMatrix: {} }, 0]];      // what Inst.build attaches
   win.melbourneGame.parked.push({ x: -240, z: 62, y: 0, rot: 0, van: false, colour: '#c9d0d3', edges: [], row });
   win.melbourneGame.state.wanted = 0;
-  P.x = -238; P.z = 63; P.y = 0; frames(8);
+  P.x = -238; P.z = 63; P.y = 0; frames(20);
   const p = document.getElementById('u2prompt');
   if (!/STEAL/.test(p.textContent)) throw Error('prompt: ' + p.textContent);
   use();
@@ -242,7 +276,7 @@ T('you can rob somebody', () => {
   P.x = -120; P.z = 70; P.y = 0; frames(20);
   world.people.list.push({ x: P.x + 1.2, z: P.z, y: 0, vis: 1, v: 1.2, still: 0 });
   st.state.weapon = 'bat'; st.state.cash = 100;
-  frames(8);
+  frames(20);
   const p = document.getElementById('u2prompt');
   if (!/ROB/.test(p.textContent)) throw Error('prompt: ' + p.textContent);
   use();
@@ -252,7 +286,7 @@ T('you can rob somebody', () => {
 });
 T('the same person has nothing left', () => {
   const st = win.melbourneGame, before = st.state.cash;
-  frames(8); use();
+  frames(20); use();
   if (st.state.cash !== before) throw Error('robbed the same person twice');
 });
 

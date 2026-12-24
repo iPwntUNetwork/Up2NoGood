@@ -18,13 +18,14 @@ import { buildPolice, updatePolice, charge, setBustHook, clearCops, copCount, co
 import { PINS } from './minimap.js';
 import { buildCars, updateCars, nearestStealable, hintFor as carHint, steal, driveCar, exitCar, drivingCar, carSpeed, setHitHook, liveCars, stealing, trafficList } from './game/cars.js';
 import { nearestPerson, holdUp, tickMug, robHint } from './game/mug.js';
+import { buildAvatar } from './game/avatar.js';
 import { PARKED } from './props.js';
 import { buildItems, updateItems, itemParts } from './game/items.js';
 import { buildTags, nearestWall, spray } from './game/tag.js';
 
 let ready = false, w = null, P = null, K = null, world = null;
 let target = null, clock = 0, check = 0, runFor = 0, rentAt = 0, lastY = 1e9, failed = false;
-let held = null, swingT = 1e9;
+let held = null, swingT = 1e9, avatar = null;
 
 /* ---------- a weapon in your hand ---------- */
 function swing() {
@@ -45,8 +46,9 @@ function placeHeld(dt) {
   if (!showing) return;
   swingT += dt;
   const sn = Math.sin(P.yaw), cs = Math.cos(P.yaw), k = swingT / .34;
-  const reach = .55 + Math.sin(Math.min(1, k) * Math.PI) * .5;
-  held.position.set(P.x + sn * reach + cs * .22, P.y + 1.05 + Math.sin(k * Math.PI) * .18, P.z - cs * reach + sn * .22);
+  /* out of the right hand, which the body now actually has */
+  const reach = .34 + Math.sin(Math.min(1, k) * Math.PI) * .62;
+  held.position.set(P.x + sn * reach + cs * .21, P.y + .95 + Math.sin(k * Math.PI) * .22, P.z - cs * reach + sn * .21);
   held.rotation.set(k * 2.6, -P.yaw, .5 - k * 1.4);
 }
 
@@ -138,6 +140,7 @@ export function startGame(world_) {
     buildPlaces(world);
     buildPolice(world.scene);
     buildCars(world);
+    avatar = buildAvatar(world.scene);
     setHitHook((n, why) => { hurt(n, why); toast('Hit by ' + why + ' — ' + n + ' health gone.', 2200); });
     pinsFor(PINS);
     setBustHook(() => { if (riding()) dismount(world, P); });
@@ -176,6 +179,7 @@ export function updateGame(dt, world_) {
     else if (riding()) drive(world, P, K || {}, dt);
     updateItems(P, dt, clock);
     updateCars(P, dt);
+    if (avatar) avatar.update(dt, P, drivingCar() ? 'car' : riding() ? 'ride' : Math.hypot(P.vx || 0, P.vz || 0) > .35 ? 'walk' : 'idle');
     tickMug(dt);
     updatePlaces(P);
     placeHeld(dt);
@@ -202,4 +206,4 @@ export function updateGame(dt, world_) {
 }
 
 /* handy from the browser console: window.melbourneGame */
-if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, get riding() { return riding(); }, get cops() { return copCount(); }, get copList() { return copList(); }, act, save: () => store(P), places: PLACES, charge, clearCops, bust: bustNow, parked: PARKED, liveParked: liveCars(), get driving() { return drivingCar(); }, get inCar() { return drivingCar(); }, get stealing() { return stealing(); }, get traffic() { return trafficList(); } };
+if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, get riding() { return riding(); }, get cops() { return copCount(); }, get copList() { return copList(); }, act, save: () => store(P), places: PLACES, charge, clearCops, bust: bustNow, parked: PARKED, liveParked: liveCars(), get driving() { return drivingCar(); }, get inCar() { return drivingCar(); }, get stealing() { return stealing(); }, get traffic() { return trafficList(); }, get avatar() { return avatar; } };
