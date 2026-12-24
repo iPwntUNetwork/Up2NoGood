@@ -1,0 +1,4 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage({ viewport: { width: 480, height: 270 } }); const er = []; p.on('pageerror', e => er.push(e.message)); p.on('console', m => m.type() === 'error' && er.push(m.text()));
+await p.goto('file:///home/user/melbourne/index.html'); await p.waitForFunction(() => window.melbourne); const s = () => p.evaluate(() => [melbourne.player.x, melbourne.player.z, melbourne.player.yaw].map(v => +v.toFixed(2)));
+console.log('start', await s()); for (const [k, t] of [['ArrowUp', 5000], ['ArrowDown', 4000], ['ArrowLeft', 2500], ['ArrowRight', 2500]]) { await p.keyboard.down(k); await p.waitForTimeout(t); await p.keyboard.up(k); await p.waitForTimeout(500); console.log(k, await s()); } console.log('dom', await p.evaluate(() => [...document.body.children].map(e => e.tagName).join()), 'errors', er); await b.close();

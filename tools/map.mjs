@@ -1,0 +1,6 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2.5 }), p = await c.newPage(); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => m.type() === 'error' && console.log(m.text().slice(0, 200)));
+await p.goto('file:///home/user/melbourne/index.html'); await p.waitForFunction(() => window.melbourne); await p.evaluate(() => { melbourne.manual = true; melbourne.renderer.domElement.style.visibility = 'hidden'; });
+const V = [[-150, 25, 180], [-150, 25, 0], [-148, 30, 90], [-383, 24, 90], [84, 25, 0], [31.3, 10.2, 0], [-150, -92, 0], [31, -90, 200], [-60, 30, -90]]; let i = 0;
+for (const v of V) { const t = await p.evaluate(v => { const P = melbourne.player; P.x = v[0]; P.z = v[1]; P.yaw = v[2] * Math.PI / 180; P.y = melbourne.physics.ground(P.x, P.z, 9); P.vx = P.vz = P.w = 0; melbourne.step(.001); const t = performance.now(); for (let i = 0; i < 40; i++) { P.yaw += 1e-3; melbourne.step(.0001); } return (performance.now() - t) / 40; }, v); await p.locator('#minimap').screenshot({ path: `/tmp/m_${i++}.png` }); console.log(v, t.toFixed(2) + ' ms/step'); }
+await b.close();

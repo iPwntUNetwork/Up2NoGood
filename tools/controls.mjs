@@ -1,0 +1,11 @@
+/* keyboard and focus tests, alone and inside a sandboxed frame like the preview */
+import { chromium } from 'playwright'; import http from 'http';
+const s = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end('<body style="margin:0"><input id=chat autofocus style="height:30px"><br><iframe src="http://localhost:8080/index.html?low" style="width:480px;height:320px;border:0" sandbox="allow-scripts"></iframe>'); }).listen(8099);
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const run = async (label, url, framed, touch, acts) => { const c = await b.newContext({ viewport: { width: 500, height: 380 }, hasTouch: touch, isMobile: touch }), p = await c.newPage(); p.on('pageerror', e => console.log('ERR', e.message)); await p.goto(url); await p.waitForTimeout(800); const f = framed ? p.frames()[1] : p.mainFrame(); await f.waitForFunction(() => window.melbourne, null, { timeout: 60000 }); await p.waitForTimeout(1200); const st = () => f.evaluate(() => [melbourne.player.x, melbourne.player.z, melbourne.player.yaw]);
+  for (const [name, pre, key, hold] of acts) { await pre(p); const a = await st(); await p.keyboard.down(key); await p.waitForTimeout(hold); await p.keyboard.up(key); await p.waitForTimeout(900); const d = await st(), k = await f.evaluate(() => JSON.stringify(melbourne.keys)); console.log(label, '|', name, '|', key, hold + 'ms', '| moved', Math.hypot(d[0] - a[0], d[1] - a[1]).toFixed(2), 'turned', (d[2] - a[2]).toFixed(2), '| after release', k); } await c.close(); };
+const no = async () => { }, clk = async p => { await p.mouse.click(300, 200); }, tap = async p => { await p.touchscreen.tap(300, 200); }, chat = async p => { await p.click('#chat'); };
+await run('page', 'http://localhost:8080/index.html?low', 0, false, [['no click', no, 'ArrowUp', 1000], ['', no, 'ArrowDown', 1000], ['', no, 'ArrowLeft', 600], ['', no, 'w', 600], ['', no, 'D', 600], ['quick tap', no, 'ArrowUp', 5]]);
+await run('frame', 'http://localhost:8099/', 1, false, [['typing elsewhere', chat, 'ArrowUp', 600], ['click game', clk, 'ArrowUp', 1000]]);
+await run('frame+touch', 'http://localhost:8099/', 1, true, [['finger tap', tap, 'ArrowUp', 1000], ['chat again', chat, 'ArrowDown', 500], ['finger tap', tap, 'ArrowDown', 1000]]);
+await b.close(); s.close();

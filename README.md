@@ -1,0 +1,43 @@
+# Melbourne 3000: walkable 3D model
+`index.html` is the finished model (one offline file).
+
+- `src/`, `tools/`: source code. `data/`: survey and map inputs.
+- `melbourne-source.tar.gz`: source of the current build, everything `npm run build` needs. `backups_1-6.tar.xz`: the earlier stages; `backup_stage6` is the last build before the suburbs, `backup_stage5` the one before the railway.
+- `data/.cache/`: large files that can be downloaded or generated again; saved snapshots leave this folder out, and links in `data/` point to it.
+  If it is missing: `mkdir -p data/.cache/city data/.cache/dsm; tar xJf data/sources.tar.xz -C data/.cache` restores the source layers. For the terrain survey, run `tools/fetch_dsm.py <tile>` for D5-F7 and C6, then the pipeline.
+- Code changes only: `npm ci --omit=dev`, then `npm run build`. Needs Node 18 or newer. It writes `index.html` next to `package.json`. The survey `data/` folder is not needed for this: the finished map is already in `src/`.
+- Whole pipeline: `bash tools/city_all.sh` (about 2.5 minutes). Order: `city_rail.py area`, build_city, city_ground, city_net, city_extra, city_cross, city_under, city_rail, pack_city, then the build. Station or railway data only: the last four Python scripts and the build.
+- Railway: `tools/city_rail.py` (tracks, hall under Federation Square, viaduct, ramps, bridge, train routes), `tools/city_under.py` (tunnels, stations), `src/city/rail.js` and `src/city/under.js` (drawing, trains). Tests: `tools/walk_rail.js`, `tools/trains_loop.js` with `node tools/probe.mjs "$(cat tools/X.js)"`.
+- Keep `data/city/dtm_before_rail.npz`: `city_rail.py area` makes the terrain from it.
+- Do not run `tools/city_level.py` again on the present `data/city/dtm.npz`: it is already levelled.
+
+## Whole network (suburbs)
+- 4,056 map tiles of 384 m, about 340 m either side of every metropolitan train and tram track. V/Line and interstate lines are not included.
+- `src/metro/data.js` reads the tiles, `tile.js` draws one, `metro.js` loads them around the player and runs the trains and trams, `mapview.js` is the full-screen map.
+- `src/metro/tiles.txt` and `index.bin` are the packed data. Code changes need only `node tools/build.mjs`.
+- To make the data again (needs `pip install osmium duckdb` and about 1 GB of free memory; run one at a time): `metro_osm.py 1`, `metro_osm.py 2`, `metro_net.py`, `metro_dem.py`, `metro_fill.py`, `metro_fetch.py`, `metro_clip.py`, `metro_water.py`, `metro_banks.py`, `metro_rail.py`, `metro_bld.py`, `metro_pack.py`, `metro_index.py`. The inputs live in `data/.cache/metro/`, which snapshots leave out. Three of them (`ov.npz` building outlines, `c_trees.npz` council trees, `places.pkl` suburb names) came from one-off scripts that were not kept.
+- Shapes, tracks, roads and levels come from map and survey data. Building fronts are made up, and heights missing from the data are typical values.
+
+## For the game
+Write your game in `src/game.js`: `startGame(world)` runs once, `updateGame(dt, world)` runs every frame. `world` is the same object as `window.melbourne`.
+- `go("Box Hill")` or `go(x, z)` moves the player. North is negative z, units are metres.
+- `metro.routes`, `metro.stations`, `metro.position(route, seconds)`: services and where they are.
+- `rides`: Lime bikes and scooters. `nearest(x, z, r, type)`, `take(id)`, then each frame `h.set(x, y, z, heading, {steer, lean, pitch, travelled})`, then `h.park(x, z, heading)`. Speeds and hand, seat and foot points are in `rides.spec`. Notes are at the top of `src/city/rides.js`.
+
+## Phones and tablets
+- Every phone and tablet gets the LITE tier (`src/quality.js`): about 380 m of the city is held around the player and freed behind, textures are smaller, far trees are plain, shadows cover a smaller area. Computers get full quality. Force a tier with `?lite`, `?low` or `?high`.
+- If the browser runs out of memory and throws the page away, it opens again at the same spot in the MIN tier (no shadows, shorter view).
+- Memory and speed checks: `node tools/mem.mjs phone` or `tablet`, `node tools/longwalk.mjs`, `node tools/what.mjs`, `node tools/crash_check.mjs`. Add nothing that grows as you travel without freeing it.
+
+## Tests
+They need `npm ci` with the dev packages and `npx playwright install chromium`. The scripts hold the folder they were written in; from your copy run `sed -i "s#/home/user/melbourne#$PWD#g" tools/*.mjs tools/*.py` once.
+Run one at a time; two browsers together fail. `node tools/probe.mjs "$(cat tools/X.js)"` with `walk_metro`, `reach_metro`, `tap_check`, `rides_check`, `metro_grades` and others. `node tools/map_check.mjs` uses the map with real touches.
+
+## Credits to show if this is published
+- © OpenStreetMap contributors
+- Overture Maps Foundation (building outlines, ODbL)
+- City of Melbourne open data
+- Commonwealth of Australia (Geoscience Australia), 5 m elevation
+- State of Victoria, Vicmap contours
+- SRTM elevation, used where there are no contours
+Check each licence text before publishing; they were not all read in full.
