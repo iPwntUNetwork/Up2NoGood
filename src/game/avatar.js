@@ -92,6 +92,47 @@ function shell(b, a0, a1, segs, y0, y1, rx, rz, color) {
   }
 }
 
+/* an egg that is wider than it is deep, or the other way round: rings are [y, rx, rz, cz].
+   Batch.rev can only make circles, and a circular head reads as a bucket at close range. */
+function oval(b, rings, segs, colour, sq = 2.25, mat = 'plain') {
+  const e = 2 / sq;
+  const G = rings.map(([y, rx, rz, cz]) => Array.from({ length: segs }, (_, k) => {
+    const t = k / segs * 6.28319, s = Math.sin(t), c = Math.cos(t);
+    return [Math.sign(s) * Math.pow(Math.abs(s), e) * rx, y, (cz || 0) + Math.sign(c) * Math.pow(Math.abs(c), e) * rz];
+  }));
+  const cy = rings.reduce((a, r) => a + r[0], 0) / rings.length;
+  const put = (a, c, d, f) => {
+    const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = f[0] - a[0], vy = f[1] - a[1], vz = f[2] - a[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const ox = (a[0] + c[0] + d[0] + f[0]) / 4, oz = (a[2] + c[2] + d[2] + f[2]) / 4 - (rings[0][3] || 0);
+    if (nx * ox + nz * oz < 0) b.quad(mat, f, d, c, a, colour); else b.quad(mat, a, c, d, f, colour);
+  };
+  for (let i = 0; i < G.length - 1; i++) for (let k = 0; k < segs; k++) {
+    const j = (k + 1) % segs;
+    put(G[i][k], G[i][j], G[i + 1][j], G[i + 1][k]);
+  }
+  /* caps: the crown is closed, the bottom is left open (it sits on the neck) */
+  const top = G[G.length - 1], tc = [0, rings[rings.length - 1][0], rings[rings.length - 1][3] || 0];
+  for (let k = 0; k < segs; k++) { const j = (k + 1) % segs, a = top[k], d = top[j]; b.tri(mat, tc, a, d, colour); }
+  return G;
+}
+const HEAD_R = [[.038, .034, .040, .010], [.052, .048, .058, .007], [.066, .058, .071, .004], [.080, .065, .080, .003],
+  [.100, .071, .088, .001], [.120, .0755, .0945, 0], [.140, .077, .097, -.002], [.158, .075, .095, -.006],
+  [.176, .066, .086, -.010], [.190, .048, .064, -.013], [.200, .016, .024, -.015]];
+/* a quad that always faces out from the body's axis, whichever way the ring was walked */
+const qo = (b, a, c, d, f, colour) => {
+  const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = f[0] - a[0], vy = f[1] - a[1], vz = f[2] - a[2];
+  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+  const ox = (a[0] + c[0] + d[0] + f[0]) / 4, oz = (a[2] + c[2] + d[2] + f[2]) / 4;
+  if (nx * ox + nz * oz < 0) b.quad('plain', f, d, c, a, colour); else b.quad('plain', a, c, d, f, colour);
+};
+const headAt = y => {
+  for (let i = 0; i < HEAD_R.length - 1; i++) {
+    const a = HEAD_R[i], b = HEAD_R[i + 1];
+    if (y <= b[0]) { const t = Math.max(0, Math.min(1, (y - a[0]) / ((b[0] - a[0]) || 1))); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t]; }
+  }
+  const L = HEAD_R[HEAD_R.length - 1]; return [L[1], L[2], L[3]];
+};
 /* one thigh: shorts to the knee, then skin. Local 0 = hip, so the shorts hang to -0.43. */
 const thighMesh = () => parts(b => {
   b.rev('plain', 0, 0, [[.074, 0], [.078, .12], [.080, .26], [.076, .41]], 10, LOOK.shorts, -.43);   // short leg
@@ -142,11 +183,21 @@ export function buildAvatar(scene) {
   const head = new THREE.Group(); head.name = 'p_head'; head.position.set(0, 1.430, 0);
   head.add(...parts(b => {
     b.rev('plain', 0, 0, [[.040, 0], [.047, .040], [.049, .070]], 10, LOOK.skinD, 0);                      // neck
-    b.rev('plain', 0, 0, [[.022, 0], [.056, .020], [.070, .044], [.077, .074], [.078, .106], [.073, .136], [.060, .164], [.038, .190], [.012, .203]], 16, LOOK.skin, .042);
+    oval(b, HEAD_R, 20, LOOK.skin);                                                                         // skull: jaw, cheekbones, crown
     for (const s of [-1, 1]) {
-      b.box('plain', s * .076, .108, .004, .014, .042, .026, LOOK.skinD);                                  // ears
+      /* a flattened ear on the side of the skull, a little behind the face */
+      const [rx, , cz] = headAt(.126);
+      b.box('plain', s * (rx - .006), .121, cz - .018, .009, .036, .024, LOOK.skinD);   // ear
     }
-    shell(b, 1.52, 6.28 - 1.52, 12, .050, .158, y => .0805, y => .0805, LOOK.hair);                             // hair round the back
+    /* hair: a shell round the back and sides, from the nape up under the cap */
+    for (let i = 0; i < 9; i++) {
+      const y0 = .046 + i * .015, y1 = y0 + .0155, A = headAt(y0), B = headAt(y1);
+      for (let k = 0; k < 14; k++) {
+        const a0 = 1.00 + k * (6.2832 - 2.0) / 14, a1 = 1.00 + (k + 1) * (6.2832 - 2.0) / 14;
+        const P = (t, y, R) => [Math.sin(t) * (R[0] + .006), y, R[2] + Math.cos(t) * (R[1] + .006)];
+        qo(b, P(a0, y0, A), P(a1, y0, A), P(a1, y1, B), P(a0, y1, B), LOOK.hair);
+      }
+    }
   }));
   /* the cap, worn over the crown: peak forward and down, sits just above the glasses */
   const cap = grp('p_cap', parts(b => {
@@ -163,21 +214,21 @@ export function buildAvatar(scene) {
   /* Burberry BE4291: bold square lens, thin gold rim and gold temples */
   head.add(...parts(b => {
     for (const s of [-1, 1]) {
-      b.box('gloss', s * .032, .122, .0790, .048, .034, .008, LOOK.lens);           // lens
-      b.box('metal', s * .032, .120, .0800, .054, .006, .011, LOOK.frame);          // lower rim
-      b.box('metal', s * .032, .154, .0800, .054, .006, .011, LOOK.frame);          // upper rim
-      b.box('metal', s * .056, .137, .0800, .006, .040, .011, LOOK.frame);          // outer rim
-      b.box('metal', s * .072, .144, .034, .004, .006, .070, LOOK.frame);           // temple arm
+      b.box('gloss', s * .033, .128, .0926, .050, .034, .008, LOOK.lens);           // lens
+      b.box('metal', s * .033, .126, .0936, .056, .006, .011, LOOK.frame);          // lower rim
+      b.box('metal', s * .033, .160, .0934, .056, .006, .011, LOOK.frame);          // upper rim
+      b.box('metal', s * .059, .143, .0930, .006, .040, .011, LOOK.frame);          // outer rim
+      b.box('metal', s * .075, .150, .036, .004, .006, .086, LOOK.frame);           // temple arm
     }
-    b.box('metal', 0, .139, .0815, .018, .006, .006, LOOK.frame);                   // bridge
+    b.box('metal', 0, .145, .0955, .020, .006, .006, LOOK.frame);                   // bridge
+    oval(b, [[.112, .009, .009, .088], [.121, .011, .010, .092], [.132, .009, .009, .091], [.140, .005, .004, .089]], 9, LOOK.skin);   // nose bridge
   }));
   /* the bandana: cloth over the nose and mouth with skulls printed on it */
   head.add((() => {
     const b = new Batch('bandana'); b.chunked = false; b.keep = true;
-    const segs = 28, a0 = -1.44, a1 = 1.44, y0 = .034, y1 = .114;
+    const segs = 28, a0 = -1.44, a1 = 1.44, y0 = .036, y1 = .122;
     /* three rings: tucked in at the jaw, out over the nose */
-    const R = y => { const k = (y - y0) / (y1 - y0); return [0.058 + k * 0.016, 0.070 + k * 0.020]; };
-    const pt = (t, y) => { const [rx, rz] = R(y); return [Math.sin(t) * rx, y, Math.cos(t) * (rz + .006 * Math.max(0, Math.cos(t)) * Math.max(0, Math.cos(t)))]; };
+    const pt = (t, y) => { const [rx, rz, cz] = headAt(y), c = Math.cos(t); return [Math.sin(t) * (rx + .005), y, cz + c * (rz + .006 + .004 * Math.max(0, c) * Math.max(0, c))]; };
     for (let i = 0; i < segs; i++) {
       const t0 = a0 + (a1 - a0) * i / segs, t1 = a0 + (a1 - a0) * (i + 1) / segs;
       const u0 = i / segs * 2.4, u1 = (i + 1) / segs * 2.4;
@@ -200,7 +251,10 @@ export function buildAvatar(scene) {
     const a = grp('p_arm' + s, parts(b => {
       b.rev('plain', 0, 0, [[.048, 0], [.052, .10], [.058, .22], [.062, .32], [.064, .35]], 10, LOOK.hoodie, -.37);
       b.box('plain', 0, -.398, 0, .094, .044, .094, LOOK.hoodieD);                  // cuff
-      b.rev('plain', 0, 0, [[.030, 0], [.038, .030], [.038, .060], [.032, .108]], 8, LOOK.skin, -.506);
+      b.rev('plain', 0, 0, [[.030, 0], [.038, .030], [.038, .060], [.033, .086]], 8, LOOK.skin, -.506);   // forearm
+      b.box('plain', 0, -.548, .004, .060, .058, .034, LOOK.skin);                                        // palm
+      for (let f = 0; f < 4; f++) b.box('plain', (f - 1.5) * .0155, -.590, .004 + (f === 3 ? -.004 : 0), .0135, .048 - (f === 0 || f === 3 ? .010 : 0), .026, LOOK.skin);
+      b.box('plain', .034, -.552, .012, .022, .040, .024, LOOK.skin);                                      // thumb
     }));
     a.position.set(s * .178, 1.362, .004);
     a.rotation.z = s * .05;
