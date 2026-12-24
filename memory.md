@@ -81,6 +81,14 @@ What was done about it on 24 Dec 2026 (`src/main.js` unless said otherwise):
 - Shadow re-bake on LITE: map 1024 to 768, and re-baked every 31 m instead of 22.
 - **`?stats`** shows one line at the top: fps, milliseconds before and during drawing, draw calls, triangles, picture size, tier, blocks drawn. It is the way to get numbers off a real device, since this sandbox has no browser.
 
+- Metro livery on the trains, 24 Dec 2026 (the user rejected the models twice: "They still dont look like metro Melbourne trains"). Bodywork was never the whole problem — the **livery** carries the recognition, so it is now built in `src/vehicles.js`:
+  - `CLASSES` has `livery` (0 none, 1 Metro jumbo patch, 2 Siemens) and `num` (the car number printed on the decal). Colours: cant rail `upper` `#0f57a6` on comeng/xtrap, dark window band `band` `#101d26`, `JUMBO` = `#0f57a6`/`#1b7fc4`/`#2fa3d6`.
+  - `cf(y, x)` paints the body sides: `wedge(x)` is the blue angular patch sweeping back and up from the cab end (its front edge runs from 5.3 m behind the cab at the skirt to 2.6 m at the roof), `jb(x)` steps it through the three JUMBO blues. Metro cars also get blue door surrounds and a blue lower door panel.
+  - `markMat(cls)` draws one 1024x512 canvas per class — white **METRO** wordmark low, car number above it — used as a transparent `MeshBasicMaterial` on a 4.6 x 2.3 plane (`markGeo`), attached in `trainSet` to both sides of each cab car at `xe = cab*(TL - C.xb - .5 - 2.3)`, y 2.02, mirrored with `scale.x = -1` so the text reads the right way on both sides.
+  - Cab nose colour table per class: yellow to just under the roof with a bigger screen (Comeng one screen and a blue V, X'Trapolis yellow-blue-white skirt, Siemens white mask over blue, Hitachi silver over a yellow band). Expect a grey band above the screen — the raked nose shows its own roof head-on; that is normal.
+  - Car numbers are stand-ins: 16M (Hitachi), 628M (Comeng), 912M (X'Trapolis), 782M (Siemens).
+  - Checked in Node with a stub harness (`/tmp/p4.mjs`, builds every class set plus `trainSet('nonsense')`): 8 meshes a car, 3,854 triangles. `trainSet(cls)` with no count now defaults to 6 cars.
+
 Still to find out: the `?stats` numbers from the tablet, and whether the flashes have stopped. With those, tune `trim()` (its thresholds are in one place) or go further.
 
 ## Writing the game

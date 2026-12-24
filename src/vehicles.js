@@ -76,18 +76,20 @@ const TL = 11.7, TW = 1.52;
 const TPROF = [[1.34, .32], [1.47, .5], [1.52, .8], [1.52, 1.84], [1.52, 1.98], [1.52, 2.95], [1.52, 3.1], [1.5, 3.3], [1.44, 3.45], [1.3, 3.65], [1.06, 3.82], [.66, 3.95], [0, 4.0]];
 const CLASSES = {
   hitachi: { body: '#c1c7ca', roof: '#ccd1d4', skirt: '#4a5055', band: '#c1c7ca', door: '#c1c7ca', win: '#28343a', upper: '#c1c7ca', upTo: 3.55, rib: '#a4abae',
-    rake0: .06, rake1: .2, rpow: 2.2, curve: .36, cp: 1.6, xb: .98, tilt: .05, seat: '#25537d', seat2: '#35709f',
-    face: '#c6cbce', faceLo: '#eec01c', face2: '#1b4d93', destA: 'FLINDERS ST', destB: 'CITY LOOP' },
-  comeng: { body: '#bcc2c6', roof: '#c4cacd', skirt: '#40474e', band: '#17406f', door: '#b3babe', win: '#1e2c34', upper: '#bcc2c6', upTo: 3.55, rib: '#a0a7ab',
-    rake0: .1, rake1: .8, rpow: 1.7, curve: .62, cp: 1.8, xb: 1.1, tilt: .3, seat: '#25537d', seat2: '#35709f',
-    face: '#f5c220', faceLo: '#12457c', face2: '#f5c220', destA: 'FLINDERS ST', destB: 'CITY LOOP' },
-  xtrap: { body: '#d2d8dc', roof: '#cbd1d4', skirt: '#3c4349', band: '#1b2125', door: '#1a5aab', win: '#1b272d', upper: '#1a5aab', upTo: 3.58, rib: '#c4cacd',
-    rake0: .14, rake1: .5, rpow: 1.3, curve: 1.15, cp: 2.3, xb: 1.6, tilt: .2, seat: '#1f4f8f', seat2: '#2f68ad',
-    face: '#f8c81c', faceLo: '#1d5ea8', face2: '#eef2f4', destA: 'FLINDERS ST', destB: 'CITY LOOP' },
-  siemens: { body: '#e4e9eb', roof: '#cbd1d3', skirt: '#3f464b', band: '#2f7fc0', door: '#1c5caa', win: '#19242a', upper: '#e4e9eb', upTo: 3.55, rib: '#d0d6d9',
-    rake0: .12, rake1: .66, rpow: 1.4, curve: .82, cp: 1.9, xb: 1.4, tilt: .26, seat: '#1f4f8f', seat2: '#2f68ad',
-    face: '#f8c81c', faceLo: '#48a5d7', face2: '#e8eef1', destA: 'FLINDERS ST', destB: 'CITY LOOP' },
+    rake0: .06, rake1: .2, rpow: 2.2, curve: .36, cp: 1.6, xb: .98, tilt: .05, seat: '#25537d', seat2: '#35709f', livery: 0,
+    face: '#c6cbce', faceLo: '#eec01c', face2: '#1b4d93', destA: 'FLINDERS ST', destB: 'CITY LOOP', num: '16M' },
+  comeng: { body: '#c3c8cb', roof: '#c9ced1', skirt: '#40474e', band: '#101d26', door: '#d2d7da', win: '#1e2c34', upper: '#0f57a6', upTo: 3.5, rib: '#a7aeb2',
+    rake0: .1, rake1: .8, rpow: 1.7, curve: .62, cp: 1.8, xb: 1.1, tilt: .3, seat: '#25537d', seat2: '#35709f', livery: 1,
+    face: '#f7c62a', faceLo: '#0f57a6', face2: '#f7c62a', destA: 'FLINDERS ST', destB: 'CITY LOOP', num: '628M' },
+  xtrap: { body: '#d6dbdf', roof: '#ccd2d5', skirt: '#3c4349', band: '#101d26', door: '#dfe4e7', win: '#1b272d', upper: '#0f57a6', upTo: 3.5, rib: '#c8ced1',
+    rake0: .14, rake1: .5, rpow: 1.3, curve: 1.15, cp: 2.3, xb: 1.6, tilt: .2, seat: '#1f4f8f', seat2: '#2f68ad', livery: 1,
+    face: '#f8c81c', faceLo: '#0f57a6', face2: '#f8c81c', destA: 'FLINDERS ST', destB: 'CITY LOOP', num: '912M' },
+  siemens: { body: '#e6eaec', roof: '#cbd1d3', skirt: '#3f464b', band: '#2f7fc0', door: '#e9edef', win: '#19242a', upper: '#e6eaec', upTo: 3.55, rib: '#d2d8db',
+    rake0: .12, rake1: .66, rpow: 1.4, curve: .82, cp: 1.9, xb: 1.4, tilt: .26, seat: '#1f4f8f', seat2: '#2f68ad', livery: 2,
+    face: '#f8c81c', faceLo: '#48a5d7', face2: '#e8eef1', destA: 'FLINDERS ST', destB: 'CITY LOOP', num: '782M' },
 };
+/* the three blues of the Metro jumbo graphic */
+const JUMBO = ['#0f57a6', '#1b7fc4', '#2fa3d6'];
 const rakeOf = (C, y) => C.rake0 + C.rake1 * Math.pow(clamp((y - 1.05) / 2.55, 0, 1), C.rpow);
 function trainCar(cab, cls) {
   /* the V/Line sets at Southern Cross call this with the cab only, so the class is always made safe */
@@ -102,7 +104,11 @@ function trainCar(cab, cls) {
       for (let i = 0; i < n; i++) { X.push(x + .11); T.push('p'); X.push(x + .11 + ww); T.push(ww > .5 ? 'w' : 'p'); x += .11 + ww; } X.push(e); T.push('p'); x = e; };
     for (const d of doors) { const a = d - .8, c = d + .8; if (c < xa + .4 || a > xb - .4) continue; fill(a); X.push(c); T.push('d'); x = c; }
     fill(xb);
-    const cf = y => y < .8 ? C.skirt : (y > 2.94 && y < 3.11) || (y > 1.83 && y < 1.99) ? C.band : y > C.upTo ? C.roof : y > 3.09 ? C.upper : C.body;
+    /* the blue jumbo graphic sweeps up and back from the cab end; the cant rail carries it the whole way */
+    const wedge = (x, y) => cab && C.livery === 1 && (cab > 0 ? xN - x : x + xN) < 5.3 - clamp((y - .95) / 2.1, 0, 1) * 2.7;
+    const jb = x => JUMBO[Math.abs(Math.round(x * 1.7)) % 3];
+    const cf = (y, x) => y < .8 ? C.skirt : (y > 2.94 && y < 3.11) || (y > 1.83 && y < 1.99) ? C.band
+      : wedge(x, y) ? jb(x) : y > C.upTo ? C.roof : y > 3.09 ? C.upper : y > 2.9 ? C.body : C.body;
     shell(b, X, TPROF, cf, (i, lo, hi) => T[i] === 'w' ? lo > 1.83 && hi < 2.96 : T[i] === 'd' ? lo > .79 && hi < 3.11 : false);
     /* glazing, window frames, doors */
     for (let i = 0; i < T.length; i++) {
@@ -123,6 +129,7 @@ function trainCar(cab, cls) {
           side(b, 'plain', p, q, 2.9, 3.08, TW - .016, cls === 'comeng' ? C.band : C.door);
         }
         side(b, 'plain', m - .014, m + .014, .56, 3.08, TW - .012, '#20272b');
+        if (C.livery) { for (const e of [x0 - .09, x1]) side(b, 'plain', e, e + .09, .56, 3.11, TW + .006, '#0f57a6'); for (const [p, q] of [[x0 + .02, m - .012], [m + .012, x1 - .02]]) side(b, 'plain', p, q, .62, 1.05, TW - .018, '#0f57a6'); }
         side(b, 'plain', x0, x0 + .025, .56, 3.08, TW - .014, '#8b9296'); side(b, 'plain', x1 - .025, x1, .56, 3.08, TW - .014, '#8b9296');
         side(b, 'plain', x0, x1, .56, .66, TW - .01, '#2f373d');
       }
@@ -158,21 +165,21 @@ function trainCar(cab, cls) {
     const pt = nose(b, s, L, xN, TPROF, ys, rake, C.curve, C.cp, (y, q) => {
       const a = Math.abs(q);
       if (y < .82) return ['plain', C.skirt];
-      if (y > 3.4) return ['plain', C.roof];
+      if (y > 3.66) return ['plain', C.roof];
       if (cls === 'hitachi') {
-        if (y < 2.0) return ['plain', C.faceLo];
-        if (y < 2.96) return a < .86 && a > .06 ? ['glass', C.win] : ['plain', C.face];
+        if (y < 1.9) return ['plain', C.faceLo];
+        if (y < 3.2) return a < .9 && a > .06 ? ['glass', C.win] : ['plain', C.face];
         return ['plain', C.face];
       }
-      if (cls === 'comeng') return y > 2.02 && y < 3.0 && a < .9 ? ['glass', C.win] : ['plain', C.face];
+      if (cls === 'comeng') return y > 2.1 && y < 3.2 && a < .93 ? ['glass', C.win] : ['plain', C.face];
       if (cls === 'xtrap') {
-        if (y < 1.15) return ['plain', C.face2];
-        if (y < 1.9) return ['plain', C.faceLo];
-        return y > 2.0 && y < 2.97 && a < .88 ? ['glass', C.win] : ['plain', C.face];
+        if (y < 1.2) return ['plain', C.face2];
+        if (y < 2.1) return ['plain', C.faceLo];
+        return y < 3.22 && a < .92 ? ['glass', C.win] : ['plain', C.face];
       }
-      if (y < 2.0) return a < .84 ? ['plain', C.face2] : ['plain', C.face];
-      if (y < 2.16) return ['plain', C.face];
-      return y < 2.98 ? (a < .8 ? ['glass', C.win] : ['plain', C.faceLo]) : ['plain', C.face];
+      if (y < 2.05) return a < .84 ? ['plain', C.face2] : ['plain', C.face];
+      if (y < 2.15) return ['plain', C.face];
+      return y < 3.18 ? (a < .86 ? ['glass', C.win] : ['plain', C.faceLo]) : ['plain', C.face];
     });
     const at = (y, q, o = .03) => { const p = pt(y, q); return [p[0] + s * o, p[1], p[2]]; };
     const lam = (y, q, sy, sz, c) => { const p = at(y, q, .02); b.box('glow', p[0], p[1], p[2], .07, sy, sz, c); };
@@ -196,15 +203,47 @@ function trainCar(cab, cls) {
     b.userDest = [at(3.16, 0, .04)[0], 3.16, s];
   };
 }
+/* the white METRO wordmark and car number on the blue jumbo patch: one canvas per class, shared by every set */
+const sideMark = new Map();
+const markMat = cls => {
+  let m = sideMark.get(cls);
+  if (m) return m;
+  const C = CLASSES[cls], c = document.createElement('canvas');
+  c.width = 1024; c.height = 512;
+  const x = c.getContext('2d');
+  x.clearRect(0, 0, 1024, 512);
+  x.fillStyle = '#ffffff'; x.textBaseline = 'alphabetic';
+  x.font = '700 150px "Arial Narrow",Arial,Helvetica,sans-serif';
+  x.fillText('METRO', 40, 420);
+  x.font = '700 86px "Arial Narrow",Arial,Helvetica,sans-serif';
+  x.fillText(C.num, 40, 150);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  sideMark.set(cls, m);
+  return m;
+};
+const markGeo = new THREE.PlaneGeometry(4.6, 2.3);
 /* a train of k cars: cls is 'hitachi' | 'comeng' | 'xtrap' | 'siemens' */
 export const trainSet = (c, k) => {
   if (typeof c === 'number') { k = c; c = 'comeng'; }
+  if (!(k > 0)) k = 6;
   if (!CLASSES[c]) c = 'comeng';
   const C = CLASSES[c];
   return Array.from({ length: k }, (_, i) => {
     const cab = i % 3 === 0 ? -1 : i % 3 === 2 ? 1 : 0;
     const G = group(trainCar(cab, c), 'train_' + c + (cab < 0 ? '_cab_a' : cab > 0 ? '_cab_b' : '_mid'));
     withBlob(G, 22.6, 3.5);
+    if (cab && C.livery) {
+      const xe = cab * (TL - C.xb - .5 - 2.3);
+      for (const side of [-1, 1]) {
+        const d = new THREE.Mesh(markGeo, markMat(c));
+        d.position.set(xe, 2.02, side * (TW + .012));
+        d.rotation.set(0, side > 0 ? 0 : Math.PI, 0);
+        if (cab * side > 0) d.scale.x = -1;
+        G.add(d);
+      }
+    }
     if (cab) {
       const s = cab, slope = Math.atan((rakeOf(C, 3.3) - rakeOf(C, 3.0)) / .3);
       const m = display(cab > 0 ? 'CITY LOOP' : C.destA, 1.45, .19, '#ffb52e', '#0b0d0e', 1);
