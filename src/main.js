@@ -20,6 +20,7 @@ import { initRides } from './city/rides.js';
 import { initMetro } from './metro/metro.js';
 import { buildMapView } from './metro/mapview.js';
 import { startGame, updateGame } from './game.js';
+import { bootStep, bootFail, bootWatch, bootDone, bootYield } from './boot.js';
 import { initUnder, prepUnder, punch } from './city/under.js';
 import { SHOPIN, ROOMIN } from './interiors.js';
 import { showFits } from './flinders.js';
@@ -27,9 +28,9 @@ import ao from './ao.png'; import m1 from './art/m1.jpg'; import m2 from './art/
 const load = s => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(s === ao ? i : slim(i)); i.onerror = no; i.src = s; });
 
 async function start() {
-  const mobile = HANDHELD || LOW; // phones and tablets: lighter shadow map and pixel ratio
-  const [aoImg, ...art] = await Promise.all([ao, m1, m2, m3, m4, m5, m6, m7, m8].map(load)); setAO(aoImg);
-  const R = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: 'high-performance' }); document.body.appendChild(R.domElement); R.domElement.tabIndex = 0; R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.02; R.shadowMap.enabled = !MIN; R.shadowMap.type = LOW ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
+  bootStep('engine started'); const mobile = HANDHELD || LOW; // phones and tablets: lighter shadow map and pixel ratio
+  const [aoImg, ...art] = await Promise.all([ao, m1, m2, m3, m4, m5, m6, m7, m8].map(load)); setAO(aoImg); bootStep('artwork and signs loaded'); await bootYield();
+  const R = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: 'high-performance' }); document.body.appendChild(R.domElement); R.domElement.tabIndex = 0; bootStep(THREE.REVISION ? 'webgl ready (' + (LITE ? 'lite' : LOW ? 'low' : 'full') + ')' : 'webgl ready'); R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.02; R.shadowMap.enabled = !MIN; R.shadowMap.type = LOW ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .12, LITE ? 900 : LOW ? 1300 : 2400); scene.fog = new THREE.Fog('#cfe3ef', LITE ? 110 : 200, MIN ? 440 : LITE ? 640 : LOW ? 900 : 1500);
   /* sky */
   const az = 21 * Math.PI / 180, el = 53 * Math.PI / 180, sun = new THREE.Vector3(-Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
@@ -55,9 +56,9 @@ async function start() {
   let baked = null, showAll = null; const bake = P => { if (baked && Math.hypot(P.x - baked[0], P.z - baked[1]) < SR * (LITE ? .4 : .28)) return; baked = [P.x, P.z]; const y = th(P.x, P.z); L.target.position.set(P.x, y, P.z); L.position.copy(L.target.position).addScaledVector(sun, 420); L.updateMatrixWorld(); L.target.updateMatrixWorld(); R.shadowMap.needsUpdate = true; };
   { const sm = R.shadowMap, r0 = sm.render; /* culled objects still cast into the bake */ sm.render = (l, s, c) => { if (!sm.needsUpdate || !showAll) return r0.call(sm, l, s, c); const h = showAll(); for (const o of h) o.visible = true; r0.call(sm, l, s, c); for (const o of h) o.visible = false; }; }
 
-  prepUnder(); const st = buildGround(scene); buildGeneric(); buildStation(scene); buildCathedral(scene); buildForum(scene); buildFed(scene, art[2]); const sig = buildProps(scene); st.build(scene); finishBuildings(scene); buildSigns(scene); buildArt(scene, art); const veh = buildVehicles(scene), ppl = buildPeople(scene);
+  bootStep('building the city'); await bootYield(); prepUnder(); const st = buildGround(scene); buildGeneric(); buildStation(scene); buildCathedral(scene); buildForum(scene); buildFed(scene, art[2]); const sig = buildProps(scene); st.build(scene); finishBuildings(scene); buildSigns(scene); buildArt(scene, art); const veh = buildVehicles(scene), ppl = buildPeople(scene);
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh) punch(o); });
-  const city = initTiles(scene), detailC = initDetail(city, scene, W, sig); initMarks(city, scene); const under = initUnder(scene), cross = initCross(city, scene); const railway = initRail(city, scene, under); const rides = initRides(scene), metro = initMetro(scene, city, veh); metro.rides = rides;
+  bootStep('laying tiles, streets, stations'); await bootYield(); const city = initTiles(scene), detailC = initDetail(city, scene, W, sig); initMarks(city, scene); const under = initUnder(scene), cross = initCross(city, scene); const railway = initRail(city, scene, under); const rides = initRides(scene), metro = initMetro(scene, city, veh); metro.rides = rides;
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.matrixAutoUpdate === false) o.updateMatrix(); });
 
   /* ---------- invisible player origin ---------- */
@@ -117,12 +118,15 @@ async function start() {
   const cull = () => { if (tick++ % 10) return; detail(); { for (const [o, c, r] of small) o.userData.far = Math.hypot(c.x - P.x, c.z - P.z) - r >= (LOW ? 55 : 95); for (const e of occ.list) if (e.o.userData.far) e.o.visible = false; occ.update(P); } const seen = P.x < -155 && P.z > 43 || under.hall; for (const t of veh.trains) for (const c of t.cars) c.o.visible = seen; };
   /* the GPU has its own copy of everything that never changes: let go of ours */
   if (LITE) { const drop = function () { this.array = null; }; scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.matrixAutoUpdate) return; let r = o; while (r.parent && r.parent !== scene && r.parent !== surface) r = r.parent; if (!/^(station|fittings|buildings|city|fed_square|under|forum|streets|cathedral|street_infrastructure|ground|terrain)/.test(r.name)) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); for (const k in g.attributes) if (g.attributes[k].isBufferAttribute) g.attributes[k].onUpload(drop); if (g.index) g.index.onUpload(drop); }); }
-  step(.016); { const ld = document.getElementById('load'); if (ld) { ld.classList.add('off'); setTimeout(() => ld.remove(), 520); } }
+  bootStep('first frame'); await bootYield(); step(.016);
+  /* show a real picture behind the splash before it fades, so nothing flashes blue */
+  try { R.render(scene, cam); } catch (e) { console.error(e); }
   /* developer hooks for the next stage: graffiti layers bind to named wall panels */
   window.melbourne = { rides, metro, map: chart, go, under, underData: H.under, railData: H.rail, crossData: H.sx, city, detail: detailC, THREE, scene, camera: cam, renderer: R, player: P, physics: phys, keys: K, step, vehicles: veh, people: ppl, signals: sig, occlusion: occ, quality: { low: LOW, lite: LITE, min: MIN, gpu: GPU, get ratio() { return pr; } }, manual: false, graffiti: { surfaces: graffiti.surfaces, baseArt: graffiti.art, apply(id, image) { const m = graffiti.surfaces.get(id); if (!m) return null; const t = image && image.isTexture ? image : new THREE.CanvasTexture(image); t.colorSpace = THREE.SRGBColorSpace; m.material = stdMat({ map: t, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 }); m.receiveShadow = true; m.visible = true; return m; }, clear(id) { const m = graffiti.surfaces.get(id); if (m) m.visible = false; } } };
   startGame(window.melbourne);
+  bootStep('ready'); bootDone();
   R.setAnimationLoop(t => { if (!window.melbourne.manual && !window.melbourne.map.open) frame(t); });
 }
-/* let the startup page paint before the build blocks the main thread, and always start it */
-let began = 0; const boot = () => { if (began) return; began = 1; start().catch(e => { console.error(e); const ld = document.getElementById('load'); if (ld) ld.classList.remove('off'); }); };
-requestAnimationFrame(() => setTimeout(boot, 0)); setTimeout(boot, 1200);
+/* the startup page is already parsed and painted before this script runs, so start straight away;
+   anything that goes wrong lands on the page instead of leaving the splash up with no reason */
+bootWatch(); start().catch(e => { console.error(e); bootFail(e); });
