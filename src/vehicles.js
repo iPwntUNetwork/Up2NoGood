@@ -69,17 +69,103 @@ function wClass(b) {
   b.box('gloss', 0, 3.17, 0, 10.4, .3, 1.36, '#cfc3a0'); b.box('gloss', 0, 3.47, 0, 10.8, .05, 1.56, '#bdb18e'); side(b, 'glass', -5.05, 5.05, 3.22, 3.42, .69, '#4a5a58', '#8aa3a0'); for (let q = -5.0; q <= 5.05; q += .84) side(b, 'plain', q - .04, q + .04, 3.2, 3.45, .7, '#8a7a58'); for (const q of [-4.3, 4.3]) { b.box('plain', q, .3, 0, 2.5, .28, 1.9, '#2a2725'); for (const s of [-1, 1]) for (const e of [-.55, .55]) b.box('plain', q + e, .32, s * 1.06, .22, .2, .1, '#4c4640'); } wheels(b, [-5.0, -3.6, 3.6, 5.0], .38, .38, 1.0); b.box('plain', 0, .34, 0, 3.4, .3, 1.7, '#35302d'); pantograph(b, 3.52);
 }
 const rngLocal = s => { s = Math.abs(Math.round(s * 97)) + 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
-/* suburban train car */
-function trainCar(cab, tint) {
+/* ---------- the four Melbourne EMU classes ---------- */
+const CLASSES = {
+  hitachi: { body: '#c8cdd0', rib: '#aab1b4', roof: '#d2d7d9', skirt: '#4c5256', band: '#20262a', door: '#c7cccf', face: '#eec01c', faceLo: '#1b4d93', trim: '#9aa1a4', wow: '#233137', sill: .0 },
+  comeng: { body: '#c4c9cc', rib: '#a9b0b3', roof: '#c7cdcf', skirt: '#40474e', band: '#123f70', door: '#18598f', face: '#f5c220', faceLo: '#12457c', trim: '#a3aaad', wow: '#1d2b33', sill: .0 },
+  xtrap: { body: '#d7dce0', rib: '#c7cdd0', roof: '#cdd3d5', skirt: '#3c4349', band: '#1b2125', door: '#1a5aab', face: '#f8c81c', faceLo: '#1d5ea8', trim: '#b6bdc0', wow: '#1b272d', sill: .0 },
+  siemens: { body: '#dde2e5', rib: '#ccd2d5', roof: '#c9cfd1', skirt: '#3f464b', band: '#20262a', door: '#1c5caa', face: '#f8c81c', faceLo: '#48a5d7', trim: '#e4e8ea', wow: '#19242a', sill: .0 },
+};
+function trainCar(cab, cls) {
+  const C = CLASSES[cls] || CLASSES.comeng, rib = cls === 'hitachi' || cls === 'comeng';
   return b => {
-    const w = 1.52, L = 11.7, h = 4.05, y0 = .55; const cf = (y, x) => y < 1.05 ? '#50575c' : y > 3.75 ? '#c4c9ca' : (cab && Math.abs(x) > L - 2.6 && x * cab > 0) ? '#ffc72c' : y < 1.45 ? '#0072ce' : '#eef1f1'; const S = s => section(w * s, y0, h, .5); const body = S(1); const nose = [[L - 1.6, body], [L - .7, section(w * .97, y0, h - .08, .5)], [L - .15, section(w * .9, y0 + .05, h - .45, .4)], [L, section(w * .84, y0 + .1, h - .9, .35)]]; let r = [[-L, body]]; if (cab > 0) r.push(...nose); else r.push([L, body]); if (cab < 0) r = r.map(([x, q]) => [-x, q]).reverse() && [...nose.map(([x, q]) => [-x, q]).reverse(), [L, body]]; loft(b, r, cf);
-    side(b, 'glass', cab < 0 ? -L + 2.9 : -L + .8, cab > 0 ? L - 2.9 : L - .8, 1.95, 3.05, w + .012, GD, GL); for (const d of [-7.2, 0, 7.2]) { side(b, 'plain', d - .8, d + .8, 1.1, 3.35, w + .02, '#ffc72c'); side(b, 'glass', d - .62, d - .06, 1.9, 3.1, w + .03, GD, GL); side(b, 'glass', d + .06, d + .62, 1.9, 3.1, w + .03, GD, GL); } for (let x = -L + 2; x < L - 1.5; x += 1.6) side(b, 'plain', x - .05, x + .05, 1.95, 3.05, w + .018, '#20272b');
-    wheels(b, [-8.6, -6.3, 6.3, 8.6], .45, .45, 1.1); b.box('plain', 0, .5, 0, 9, .55, 2.4, '#3b4145'); b.box('plain', 3, h - .05, 0, 4, .28, 1.8, '#aab1b3'); b.box('plain', -4, h - .05, 0, 4, .28, 1.8, '#aab1b3');
-    if (cab) { const s = cab, x = s * (L + .02), q = [[x, 1.9, 1.05], [x, 1.9, -1.05], [x, 3.0, -1.05], [x, 3.0, 1.05]]; s > 0 ? b.quad('glass', ...q, '#26343c', null, GL) : b.quad('glass', q[1], q[0], q[3], q[2], '#26343c', null, GL); for (const z of [-.85, .85]) b.box('glow', s * L, 1.35, z, .08, .16, .3, '#fff7dd'); b.box('glow', s * (L - .06), 3.12, 0, .06, .18, 1, '#ffb52e'); b.box('plain', s * (L + .15), .65, 0, .5, .3, .4, '#33383b'); } else { b.beam('metal', [-.8, h + .2, 0], [.5, h + .75, 0], .08, '#555'); b.beam('metal', [.5, h + .75, 0], [-.4, h + 1.3, 0], .06, '#555'); b.box('metal', -.4, h + 1.3, 0, .1, .06, 1.6, '#444'); }
+    const w = 1.52, L = 11.7, h = 4.05, y0 = .55;
+    const S = (s, a = y0, z = h) => section(w * s, a, z, .5);
+    const nose = cls === 'hitachi' ? [[L - 1.05, S(1)], [L - .4, S(1, y0 + .02, h - .08)], [L, S(.96, y0 + .05, h - .22)]]
+      : cls === 'comeng' ? [[L - 1.6, S(1)], [L - .68, S(.98, y0 + .02, h - .22)], [L, S(.92, y0 + .06, h - .6)]]
+      : cls === 'xtrap' ? [[L - 2.2, S(1)], [L - 1.15, S(.99, y0 + .02, h - .2)], [L - .38, S(.88, y0 + .08, h - .62)], [L, S(.8, y0 + .14, h - 1.02)]]
+      : [[L - 2.0, S(1)], [L - 1.0, S(.99, y0 + .02, h - .18)], [L - .25, S(.9, y0 + .06, h - .56)], [L, S(.85, y0 + .12, h - .88)]];
+    const cf = y => y < 1.02 ? C.skirt : y > 3.74 ? C.roof : C.body;
+    let r = [[-L, S(1)]];
+    if (cab > 0) r.push(...nose); else r.push([L, S(1)]);
+    if (cab < 0) r = [...nose.map(([x, q]) => [-x, q]).reverse(), [L, S(1)]];
+    loft(b, r, cf);
+    /* fluted stainless panels (Hitachi, Comeng) */
+    if (rib) for (const y of [1.08, 1.22, 1.36, 1.5, 1.64, 3.14, 3.3, 3.46]) side(b, 'plain', -L + 1.3, L - 1.3, y, y + .038, w + .004, C.rib);
+    /* window band, mullions and the blue Metro stripe */
+    const d0 = cab < 0 ? -L + 2.75 : -L + .85, d1 = cab > 0 ? L - 2.75 : L - .85, dw = w + .014;
+    side(b, 'glass', d0, d1, 1.95, 3.02, dw, GD, GL);
+    for (let x = d0 + .1; x < d1 - .2; x += 1.42) side(b, 'plain', x - .055, x + .055, 1.95, 3.02, dw + .004, C.band);
+    if (cls === 'comeng') { side(b, 'plain', d0, d1, 1.84, 1.96, dw + .002, C.band); side(b, 'plain', d0, d1, 3.02, 3.16, dw + .002, C.band); }
+    if (cls === 'siemens' || cls === 'xtrap') side(b, 'plain', d0, d1, 1.85, 1.99, dw + .002, cls === 'siemens' ? '#2f7fc0' : C.band);
+    if (cls === 'xtrap') { side(b, 'plain', -L + 1.2, L - 1.2, 3.06, 3.46, w + .008, '#1a5aab'); side(b, 'plain', -L + 1.2, L - 1.2, 3.46, 3.56, w + .008, '#123f7a'); }
+    /* doors */
+    for (const d of [-7.2, 0, 7.2]) {
+      const dg = cls === 'hitachi' ? [2.08, 2.98] : [1.92, 3.06];
+      side(b, 'plain', d - .8, d + .8, 1.1, 3.36, w + .02, C.door);
+      side(b, 'glass', d - .62, d - .07, dg[0], dg[1], w + .03, GD, GL);
+      side(b, 'glass', d + .07, d + .62, dg[0], dg[1], w + .03, GD, GL);
+      side(b, 'plain', d - .028, d + .028, 1.1, 3.36, w + .026, '#20272b');
+      if (cls === 'xtrap') { side(b, 'plain', d - .8, d + .8, 3.36, 3.5, w + .018, '#1c5ea9'); }
+    }
+    /* articulation bellows */
+    const bel = s => { for (let i = 0; i < 5; i++) { const k = i % 2 ? .06 : 0; b.box('plain', s * (L - .36 + .04 + i * .085), .42 + k, 0, .075, 2.86 - k * 2, 2.5 - k * 2, i % 2 ? '#1d2224' : '#3a4145'); } };
+    if (cab <= 0) bel(1); if (cab >= 0) bel(-1);
+    /* running gear, roof plant */
+    wheels(b, [-8.6, -6.3, 6.3, 8.6], .45, .45, 1.1);
+    b.box('plain', 0, .5, 0, 9, .55, 2.4, '#3b4145');
+    b.box('plain', 3, h - .05, 0, 4, .28, 1.8, '#aab1b3');
+    b.box('plain', -4, h - .05, 0, 4, .28, 1.8, '#aab1b3');
+    if (cab === 0) pantograph(b, 3.46);
+    /* cab end */
+    if (!cab) return;
+    const s = cab, xf = s * (L + .03);
+    /* each layer sits a little proud of the one behind it, so the cab face never z-fights */
+    const face = (pts, mat, c, c2, layer = 0) => { const ar = pts.reduce((a, p, i) => { const q = pts[(i + 1) % pts.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0); let P = pts.map(([z, y]) => [xf + s * layer * .016, y, z]); if (ar * s > 0) P = P.reverse(); P.length === 3 ? b.tri(mat, P[0], P[1], P[2], c) : b.quad(mat, P[0], P[1], P[2], P[3], c, null, c2); };
+    const lamp = (y, z, sz, c) => b.box('glow', xf + s * .02, y, z, .06, sz, sz * 1.25, c);
+    if (cls === 'hitachi') {
+      face([[-.98, .62], [.98, .62], [.98, 3.04], [-.98, 3.04]], 'plain', C.body);
+      face([[-.99, .96], [.99, .96], [.99, 1.98], [-.99, 1.98]], 'plain', C.face, null, 1);
+      face([[-.99, 1.36], [.99, 1.36], [0, 1.95]], 'plain', C.faceLo, null, 2);
+      face([[-.9, 2.06], [-.15, 2.06], [-.15, 2.96], [-.9, 2.96]], 'glass', C.wow, GL, 2);
+      face([[.15, 2.06], [.9, 2.06], [.9, 2.96], [.15, 2.96]], 'glass', C.wow, GL, 2);
+      face([[-.58, 3.02], [.58, 3.02], [.58, 3.24], [-.58, 3.24]], 'plain', '#8e9598', null, 2);
+      face([[-.46, 3.06], [.46, 3.06], [.46, 3.2], [-.46, 3.2]], 'glow', '#ffb02e', null, 3);
+      lamp(1.55, -.82, .18, '#fff2c8'); lamp(1.55, .82, .18, '#fff2c8');
+      b.box('plain', xf, .8, 0, .12, .3, 1.9, '#31383b');
+    } else if (cls === 'comeng') {
+      face([[-1.02, .88], [1.02, .88], [1.02, 3.3], [-1.02, 3.3]], 'plain', C.face, null, 1);
+      face([[-.96, 2.02], [.96, 2.02], [.96, 3.04], [-.96, 3.04]], 'plain', C.wow, null, 2);
+      for (const [a, c] of [[-.93, -.35], [-.3, .3], [.35, .93]]) face([[a, 2.08], [c, 2.08], [c, 2.98], [a, 2.98]], 'glass', '#2c3c46', GL, 3);
+      face([[-.34, 2.9], [.34, 2.9], [.34, 3.0], [-.34, 3.0]], 'glow', '#ff9d2a', null, 2);
+      for (const z of [-1, 1]) face([[z * 1.0, 1.02], [z * .8, 1.02], [z * .1, 1.9], [z * .3, 1.9]], 'plain', C.faceLo, null, 2);
+      lamp(1.28, -.86, .16, '#fff2c8'); lamp(1.28, .86, .16, '#fff2c8');
+      b.box('plain', xf, .72, 0, .14, .34, 1.86, '#2b3236');
+    } else if (cls === 'xtrap') {
+      face([[-1.04, .76], [1.04, .76], [1.04, 3.0], [-1.04, 3.0]], 'plain', C.face, null, 1);
+      face([[-.88, 1.94], [.88, 1.94], [.88, 2.96], [-.88, 2.96]], 'plain', C.wow, null, 2);
+      face([[-.8, 2.0], [.8, 2.0], [.8, 2.9], [-.8, 2.9]], 'glass', '#1f2c32', GL, 3);
+      face([[-.44, 2.82], [.44, 2.82], [.44, 2.94], [-.44, 2.94]], 'glow', '#ff9d2a', null, 4);
+      face([[-.96, 1.16], [.96, 1.16], [.96, 1.86], [-.96, 1.86]], 'plain', C.faceLo, null, 2);
+      face([[-1.0, .8], [1.0, .8], [1.0, 1.14], [-1.0, 1.14]], 'plain', '#e6ebee', null, 2);
+      lamp(1.9, -.92, .17, '#fff2c8'); lamp(1.9, .92, .17, '#fff2c8');
+      b.box('plain', xf, .7, 0, .12, .3, 1.7, '#2c3338');
+    } else {
+      face([[-1.06, .78], [1.06, .78], [1.06, 3.02], [-1.06, 3.02]], 'plain', C.face, null, 1);
+      face([[-.93, 2.12], [.93, 2.12], [.93, 3.0], [-.93, 3.0]], 'plain', C.faceLo, null, 2);
+      face([[-.8, 2.16], [.8, 2.16], [.8, 2.94], [-.8, 2.94]], 'glass', C.wow, GL, 3);
+      face([[-.5, 2.86], [.5, 2.86], [.5, 2.96], [-.5, 2.96]], 'glow', '#ff9d2a', null, 4);
+      face([[-.88, .82], [.88, .82], [.88, 2.04], [-.88, 2.04]], 'plain', C.trim, null, 2);
+      face([[-.88, .82], [.88, .82], [.88, 1.06], [-.88, 1.06]], 'plain', '#c3c9cc', null, 3);
+      lamp(2.06, -.87, .13, '#fff2c8'); lamp(2.06, .87, .13, '#fff2c8');
+      b.box('plain', xf, .68, 0, .14, .3, 1.5, '#2c3338');
+    }
+    b.beam('metal', [xf, 2.6, s * .85], [xf + s * .28, 2.58, s * 1.3], .03, '#3a4145');
+    side(b, 'plain', s * (L - 1.7) - .02, s * (L - 1.7) + .02, 1.14, 3.3, w + .022, '#20272b');
   };
 }
-/* a train of k cars for the underground lines */
-export const trainSet = k => Array.from({ length: k }, (_, i) => i % 3 === 0 ? group(trainCar(-1), 'train_cab_a') : i % 3 === 2 ? group(trainCar(1), 'train_cab_b') : group(trainCar(0), 'train_mid_low'));
+/* a train of k cars: cls is 'hitachi' | 'comeng' | 'xtrap' | 'siemens' */
+export const trainSet = (c, k) => { if (typeof c === 'number') { k = c; c = 'comeng'; } return Array.from({ length: k }, (_, i) => i % 3 === 0 ? group(trainCar(-1, c), 'train_' + c + '_cab_a') : i % 3 === 2 ? group(trainCar(1, c), 'train_' + c + '_cab_b') : group(trainCar(0, c), 'train_' + c + '_mid')); };
 /* ---------- paths ---------- */
 class Path { constructor(pts) { this.p = pts; this.s = [0]; for (let i = 1; i < pts.length; i++) this.s.push(this.s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); this.L = this.s[this.s.length - 1]; } at(d) { d = clamp(d, 0, this.L); let lo = 0, hi = this.s.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; this.s[m] <= d ? lo = m : hi = m; } const t = (d - this.s[lo]) / (this.s[hi] - this.s[lo] || 1), a = this.p[lo], b = this.p[hi]; return [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]; } near(x, z) { let b = 0, bd = 1e9; for (let d = 0; d < this.L; d += 1) { const p = this.at(d), q = Math.hypot(p[0] - x, p[1] - z); if (q < bd) { bd = q; b = d; } } return [b, bd]; } }
 function chain(segs) { segs = segs.map(s => s.slice()); const paths = []; while (segs.length) { let c = segs.shift(), ch = true; while (ch) { ch = false; for (let i = 0; i < segs.length; i++) { const s = segs[i], e = c[c.length - 1], f = c[0], d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); let ok = null; const turn = (p, q, r) => { const a = Math.atan2(q[1] - p[1], q[0] - p[0]), b = Math.atan2(r[1] - q[1], r[0] - q[0]); let t = Math.abs(a - b); if (t > Math.PI) t = 6.2832 - t; return t < .6; }; if (d(e, s[0]) < .3 && turn(c[c.length - 2], e, s[1])) ok = [...c, ...s.slice(1)]; else if (d(e, s[s.length - 1]) < .3 && turn(c[c.length - 2], e, s[s.length - 2])) ok = [...c, ...s.slice(0, -1).reverse()]; else if (d(f, s[s.length - 1]) < .3 && turn(c[1], f, s[s.length - 2])) ok = [...s, ...c.slice(1)]; else if (d(f, s[0]) < .3 && turn(c[1], f, s[1])) ok = [...s.slice().reverse(), ...c.slice(1)]; if (ok) { c = ok; segs.splice(i, 1); ch = true; break; } } } paths.push(new Path(c)); } return paths.sort((a, b) => b.L - a.L); }
