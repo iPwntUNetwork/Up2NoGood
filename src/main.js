@@ -117,10 +117,12 @@ async function start() {
   const cull = () => { if (tick++ % 10) return; detail(); { for (const [o, c, r] of small) o.userData.far = Math.hypot(c.x - P.x, c.z - P.z) - r >= (LOW ? 55 : 95); for (const e of occ.list) if (e.o.userData.far) e.o.visible = false; occ.update(P); } const seen = P.x < -155 && P.z > 43 || under.hall; for (const t of veh.trains) for (const c of t.cars) c.o.visible = seen; };
   /* the GPU has its own copy of everything that never changes: let go of ours */
   if (LITE) { const drop = function () { this.array = null; }; scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.matrixAutoUpdate) return; let r = o; while (r.parent && r.parent !== scene && r.parent !== surface) r = r.parent; if (!/^(station|fittings|buildings|city|fed_square|under|forum|streets|cathedral|street_infrastructure|ground|terrain)/.test(r.name)) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); for (const k in g.attributes) if (g.attributes[k].isBufferAttribute) g.attributes[k].onUpload(drop); if (g.index) g.index.onUpload(drop); }); }
-  step(.016); document.getElementById('load')?.remove();
+  step(.016); { const ld = document.getElementById('load'); if (ld) { ld.classList.add('off'); setTimeout(() => ld.remove(), 520); } }
   /* developer hooks for the next stage: graffiti layers bind to named wall panels */
   window.melbourne = { rides, metro, map: chart, go, under, underData: H.under, railData: H.rail, crossData: H.sx, city, detail: detailC, THREE, scene, camera: cam, renderer: R, player: P, physics: phys, keys: K, step, vehicles: veh, people: ppl, signals: sig, occlusion: occ, quality: { low: LOW, lite: LITE, min: MIN, gpu: GPU, get ratio() { return pr; } }, manual: false, graffiti: { surfaces: graffiti.surfaces, baseArt: graffiti.art, apply(id, image) { const m = graffiti.surfaces.get(id); if (!m) return null; const t = image && image.isTexture ? image : new THREE.CanvasTexture(image); t.colorSpace = THREE.SRGBColorSpace; m.material = stdMat({ map: t, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 }); m.receiveShadow = true; m.visible = true; return m; }, clear(id) { const m = graffiti.surfaces.get(id); if (m) m.visible = false; } } };
   startGame(window.melbourne);
   R.setAnimationLoop(t => { if (!window.melbourne.manual && !window.melbourne.map.open) frame(t); });
 }
-start();
+/* let the startup page paint before the build blocks the main thread, and always start it */
+let began = 0; const boot = () => { if (began) return; began = 1; start().catch(e => { console.error(e); const ld = document.getElementById('load'); if (ld) ld.classList.remove('off'); }); };
+requestAnimationFrame(() => setTimeout(boot, 0)); setTimeout(boot, 1200);
