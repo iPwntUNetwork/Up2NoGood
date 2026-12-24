@@ -90,7 +90,9 @@ const CLASSES = {
 };
 const rakeOf = (C, y) => C.rake0 + C.rake1 * Math.pow(clamp((y - 1.05) / 2.55, 0, 1), C.rpow);
 function trainCar(cab, cls) {
-  const C = CLASSES[cls] || CLASSES.comeng, rib = cls === 'hitachi' || cls === 'comeng', r = rngLocal(cab * 17 + cls.length * 3 + 5);
+  /* the V/Line sets at Southern Cross call this with the cab only, so the class is always made safe */
+  if (!CLASSES[cls]) cls = 'comeng';
+  const C = CLASSES[cls], rib = cls === 'hitachi' || cls === 'comeng', r = rngLocal(cab * 17 + cls.length * 3 + 5);
   return b => {
     const L = TL, xN = L - C.xb - .5, doors = [-7.2, 0, 7.2];
     const xa = cab < 0 ? -xN : -L + .3, xb = cab > 0 ? xN : L - .3;
@@ -197,7 +199,8 @@ function trainCar(cab, cls) {
 /* a train of k cars: cls is 'hitachi' | 'comeng' | 'xtrap' | 'siemens' */
 export const trainSet = (c, k) => {
   if (typeof c === 'number') { k = c; c = 'comeng'; }
-  const C = CLASSES[c] || CLASSES.comeng;
+  if (!CLASSES[c]) c = 'comeng';
+  const C = CLASSES[c];
   return Array.from({ length: k }, (_, i) => {
     const cab = i % 3 === 0 ? -1 : i % 3 === 2 ? 1 : 0;
     const G = group(trainCar(cab, c), 'train_' + c + (cab < 0 ? '_cab_a' : cab > 0 ? '_cab_b' : '_mid'));
