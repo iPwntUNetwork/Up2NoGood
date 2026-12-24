@@ -41,6 +41,11 @@ Done:
 - Full-screen map: tap the small map, slide it, tap a place to respawn there.
 - Touch controls (D-pad), and lighter settings for phones and tablets.
 - Building from source, GitHub and the live site are set up.
+- Southern Cross, Spencer Street side (24 Dec 2026). The surveyed stair list (`H.sx.st`) had nothing from Spencer Street up to the Bourke Street bridge, and the street frontage was the blank backs of the inward-facing shops. Added:
+  - A walkable stair from the concourse floor up to the bridge's east end. Built by appending `SPST` to the surveyed list in `src/city/cross.js`, so it gets the same steps, balustrades and `phys.deck` as the surveyed ones. It runs x -1336 (foot, ground) to -1348 (top, y 5.0 = `X.by`) at z -425.4, 3.6 m wide. That z band is the only clear one: the luggage lockers are at x -1331, z -427.6..-434 and a small surveyed building sits at x -1360..-1338, z -449..-433.
+  - A street-facing row in `src/city/crossfit.js` at front x -1326.2 facing east (E), bodies back to -1330.6 where the inward-facing row's back wall is: Hungry Jack's (red `#b8242c`, yellow `#ffd84a`, walk-in, with a big sign over it) at z -438.6, the Coach Terminal at -445.8, Spencer St Lotto at -411, Pharmacy at -399, and a "Bourke Street Bridge" post sign at (-1333.2, -420.6).
+  - Keep z -421..-430 free: that is the walk from the stair foot out to the Spencer Street footpath (x -1322..-1313).
+  - The Spencer Street frontage line is x -1322 (also `inCross`), the street edge of the station. Its glass walls start at y 9, so ground level there is open.
 - Map credits on screen (24 Dec 2026). Two places, both plain text with no links:
   - Full-screen map: a small pill at the bottom left shows "© OpenStreetMap contributors" all the time; a tap opens the rest of the list (Overture, City of Melbourne, Geoscience Australia, Vicmap, SRTM). Markup is in `buildMapView` in `src/metro/mapview.js`, styles are the `#netmap .cr` rules in `src/index.html`.
   - Game screen: the words "© OpenStreetMap contributors" in a small strip under the small map, made in `buildMinimap` in `src/minimap.js`; styles are the `#mapcredit` rule in `src/index.html`. It is positioned from the same `clamp(118px,35vmin,196px)` size as `#minimap`, so keep the two in step if that size changes.

@@ -40,8 +40,10 @@ export function initCross(city, scene) {
   const rail = (a, b, y) => { G.q([a[0], y + .05, a[1]], [b[0], y + .05, b[1]], [b[0], y + 1.1, b[1]], [a[0], y + 1.1, a[1]], '#bfe3ea'); B.beam([a[0], y + 1.12, a[1]], [b[0], y + 1.12, b[1]], .07, '#8d9599'); phys.seg(a[0], a[1], b[0], b[1], y - .6, y + 1.2, false); };
   const open = [[-1447.5, -1424.5, -223.5, -219]];
   for (const [p, y] of [[X.conc, X.cy], [X.br1, X.by], [X.ld, 3.5]]) for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / .6)); let s = null; for (let k = 0; k <= n; k++) { const t = (k + .5) / n, x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t), f = k < n && !open.some(o => x > o[0] && x < o[1] && z > o[2] && z < o[3]) && !X.st.some(q => { for (const [ex, ez, ey] of [[q[0], q[1], q[2]], [q[3], q[4], q[5]]]) if (Math.abs(ey - y) < .1) { const l = Math.hypot(q[3] - q[0], q[4] - q[1]), ux = (q[3] - q[0]) / l, uz = (q[4] - q[1]) / l, dx = x - ex, dz = z - ez; if (Math.abs(dx * ux + dz * uz) < 2.2 && Math.abs(-dx * uz + dz * ux) < q[6] / 2 + .05) return true; } return false; }); if (f && s === null) s = k / n; if (!f && s !== null) { rail([lerp(a[0], b[0], s), lerp(a[1], b[1], s)], [lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)], y); s = null; } } }
-  /* ---- stairs and escalators */
-  for (const [ax, az, ya, bx, bz, yb, w, kind] of X.st) {
+  /* ---- stairs and escalators. The survey has no stair from Spencer Street up to the Bourke Street bridge, so one is built here:
+     it climbs from the concourse floor beside the luggage lockers west to the bridge's east end, and is walkable like the surveyed ones */
+  const SPZ = -425.4, SPY = gth(-1336, SPZ) + .02, SPST = [[-1336, SPZ, SPY, -1348, SPZ, X.by, 3.6, 0]];
+  for (const [ax, az, ya, bx, bz, yb, w, kind] of [...X.st, ...SPST]) {
     const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, fl = kind ? 1.2 : 0, h = w / 2, P = (t, o, y) => [ax + ux * t - uz * o, y, az + uz * t + ux * o], Y = t => lerp(ya, yb, clamp((t - fl) / (L - 2 * fl), 0, 1));
     phys.deck([P(-.4, -h), P(L + .3, -h), P(L + .3, h), P(-.4, h)].map(p => [p[0], p[2]]), (x, z) => Y((x - ax) * ux + (z - az) * uz));
     const run = L - 2 * fl, k = Math.round((ya - yb) / (kind ? .21 : .165)), n = kind ? 3 : 1, lw = kind ? w / n - .3 : w, U = (a, b, c, d, C) => B.q(a, b, c, d, C);
