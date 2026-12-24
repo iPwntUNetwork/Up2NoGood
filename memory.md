@@ -1,0 +1,104 @@
+# memory.md: Up2NoGood
+
+Notes for the AI helper in a new chat. Read this first, then `README.md`, then `src/game.js`.
+Last updated: 24 December 2026.
+
+## What this is
+The user is making a game called **Up2NoGood**, set in a walkable 3D model of Melbourne. The city is built. The game itself is not started: `src/game.js` still has two empty functions. **The user has not said what the player does in the game. Ask before designing anything.**
+
+It runs in the browser from one file, `index.html` (about 25 MB, no other files needed), made with three.js. It must work on the user's tablet and phone.
+
+## How to talk to the user
+- They asked: "tell me one step at a time and make it simple". Give one step, with one command to copy, then wait for the result.
+- They work in a terminal on their server. Say which folder to be in.
+
+## Where things are
+- **GitHub (private):** `git@github.com:iPwntUNetwork/Up2NoGood.git`, branch `main`.
+- **Server (VPS):** login `ops@lab`, source in `~/game/melbourne`, nginx web root `/var/www/html`.
+- **Live game:** `/var/www/html/up2nogood/index.html`, address `/up2nogood/`. Only the finished file goes there, never the source or a `.git` folder.
+- `.gitignore` skips `node_modules/`, `/index.html`, `/index.html.gz` and `*.tar.gz`. `src/index.html` is a source file and must stay in Git.
+
+## Commands (run in `~/game/melbourne`)
+Get changes made elsewhere:
+```bash
+git pull
+```
+Build and publish:
+```bash
+npm run build && sudo install -m 644 index.html /var/www/html/up2nogood/index.html && sudo gzip -9 -k -f /var/www/html/up2nogood/index.html
+```
+Save to GitHub:
+```bash
+git add . && git commit -m "What I changed" && git push
+```
+On a fresh copy, run `npm ci --omit=dev` once first. Node 18 or newer.
+
+## Status
+Done:
+- Detailed city centre (postcode 3000) with stations, tunnels, shops, people, traffic.
+- All of the suburbs along every metropolitan train and tram line: 227 stations, 38 services, moving trains and trams.
+- Lime bikes and scooters placed around the map (691 in the centre, more in the suburbs). They are only parked: riding is not built.
+- Full-screen map: tap the small map, slide it, tap a place to respawn there.
+- Touch controls (D-pad), and lighter settings for phones and tablets.
+- Building from source, GitHub and the live site are set up.
+- Map credits on screen (24 Dec 2026), done on the full-screen map only. A small pill at the bottom left shows "© OpenStreetMap contributors" all the time; a tap opens the rest of the list (Overture, City of Melbourne, Geoscience Australia, Vicmap, SRTM). Markup is in `buildMapView` in `src/metro/mapview.js`, styles are the `#netmap .cr` rules in `src/index.html`. It is plain text, with no links; each licence still needs reading in full before publishing.
+
+Next, waiting for the user to choose:
+1. Rideable Lime bikes and scooters. The user wants these as the way to travel in the game.
+2. The game itself. Nothing has been said about what the player does.
+3. Maybe a tiny credit next to the small always-on minimap. The credits above only show while the full map is open, but the small map on the game screen is drawn from the same map data, so it has no credit of its own.
+
+The tablet lag and the phone reloading are settled: the user said on 24 Dec 2026 that it is better now.
+
+## Writing the game
+Code goes in `src/game.js`; split bigger parts into new files and import them there.
+- `startGame(world)` runs once, when the city is ready.
+- `updateGame(dt, world)` runs every frame, after the player moves and before drawing. `dt` is in seconds. It pauses while the full map is open.
+
+`world` is also `window.melbourne` in the browser console. Metres and radians; **north is negative z**.
+- `world.player`: `x, y, z, yaw`. `world.go('Box Hill')` or `world.go(x, z)` moves the player.
+- `world.THREE`, `scene`, `camera`, `renderer`, `keys`.
+- `world.physics.ground(x, z, y)`: floor height near a point.
+- `world.metro`: `routes`, `stations` (`[name, x, z, lines]`), `position(route, seconds)` gives `[x, y, z, in tunnel]`.
+- `world.people`, `vehicles`, `signals`, `map`, `quality` (`low`, `lite`, `min`).
+- `world.graffiti`: named wall panels. `surfaces` lists them, `apply(id, image)` paints one, `clear(id)` hides it.
+- `world.rides`, with full notes at the top of `src/city/rides.js`:
+  - `nearest(x, z, r, type)` and `near(x, z, r)` find free ones. `type` is `bike` (25 km/h) or `scooter` (20 km/h). Each has a battery value.
+  - `h = take(id)`, then each frame `h.set(x, y, z, heading, {steer, lean, pitch, travelled})`, then `h.park(x, z, heading)`.
+  - Heading 0 faces +x and grows clockwise from above. `spec` has speeds and seat, hand and foot points.
+
+This tested example puts a spinning red box in front of the start point:
+```js
+let box;
+export function startGame(world) {
+  const { THREE, scene, player } = world;
+  box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#ff3b2f' }));
+  box.position.set(player.x, player.y + 1.5, player.z - 6);
+  scene.add(box);
+}
+export function updateGame(dt, world) { box.rotation.y += dt; }
+```
+
+## Rules that keep it working
+- **Phones run out of memory easily.** Add nothing that grows as the player travels without freeing it. City blocks load within about 380 m and are freed behind the player.
+- Settings are in `src/quality.js`. Phones and tablets get `lite`. After the browser kills the page it reopens in `min` at the same spot. Force one with `?lite`, `?min`, `?low` or `?high`.
+- Some source files have extremely long lines, and `src/metro/tiles.txt` is 17 MB on 4,056 lines. Never print whole files; search and cut out small pieces.
+- Many mesh arrays are freed after upload to the graphics card, so scripts that read `position.array` can find null.
+- `src/metro/tiles.txt`, `src/metro/index.bin` and `src/city.bin` are generated map data. Do not edit by hand.
+
+## Not in the GitHub repo
+`README.md` mentions `data/`, `melbourne-source.tar.gz` and `backups_1-6.tar.xz`. These exist only in the first chat's workspace. They are not needed to build or to write the game. Regenerating the map would mean downloading the survey data again with the scripts in `tools/`.
+
+## Testing
+- Browser tests need `npm ci` (with dev packages) and `npx playwright install chromium`.
+- Many scripts have `/home/user/melbourne` written in. In a copy elsewhere, run once: `sed -i "s#/home/user/melbourne#$PWD#g" tools/*.mjs tools/*.py`. Do not commit that change.
+- Quick check that the page starts: `node tools/game_check.mjs /full/path/index.html`. It prints page errors and saves `/tmp/s_game.png`. Its `started` and `ticks` values appear only if the game sets `window.gameStarted` and `window.gameTicks`.
+- Run one browser at a time. In a small sandbox, use `?lite` or `?low`; `?high` crashed there.
+- In the Arena code sandbox there is no browser at all and `npx playwright install chromium` fails (its download host is blocked), so no screenshot tests can be run there. `npm run build` does work. Let the user look at the page instead, or fall back to reading the code.
+
+## Known faults (small, not fixed)
+- A building part floats in Bourke Street Mall near x -230, z -420.
+- 87 steep places on the train and tram tracks; the Upfield start faces a post; Belgrave's roof covers the platform; jagged ground at Hastings.
+- Tram routes 30 and 35 have too few stops (4 and 9).
+- On the maps: the legend covers a label, "Melbourne" is drawn twice, and Swanston St is labelled "Knox Pl" on the small map.
+- A few walkers get stuck in the city centre.
