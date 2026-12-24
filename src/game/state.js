@@ -6,18 +6,18 @@ const F = 'system-ui,-apple-system,Roboto,sans-serif';
 /* the whole game in one object; saved to the browser after sleeping at a save point */
 export const S = {
   v: 1, cash: 350, health: 100, rep: 0, cans: 2, textas: 1, weapon: null,
-  props: [], tag: 'UP2', tags: 0, x: -263, z: 98, saved: 0, bank: 0, clues: 0,
+  props: [], tag: 'UP2', tags: 0, x: -263, z: 98, saved: 0, bank: 0, clues: 0, wanted: 0, robbed: [],
 };
 
 export function load() {
   try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.v === 1) Object.assign(S, o); } catch (e) { }
   if (!Array.isArray(S.props)) S.props = [];
   S.cash = Math.max(0, +S.cash || 0); S.health = Math.min(100, Math.max(1, +S.health || 100));
-  S.cans = Math.max(0, +S.cans || 0); S.textas = Math.max(0, +S.textas || 0);
+  S.cans = Math.max(0, +S.cans || 0); S.textas = Math.max(0, +S.textas || 0); S.wanted = Math.max(0, Math.min(5, +S.wanted || 0));
   return S;
 }
 export function store(P) {
-  S.x = P.x; S.z = P.z; S.saved = Date.now();
+  S.x = P.x; S.z = P.z; S.saved = Date.now(); S.wanted = 0;   // you lay low while you sleep
   try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; }
 }
 export const money = n => '$' + Math.round(n).toLocaleString('en-AU');
@@ -31,6 +31,7 @@ export function buildHud(act) {
   const wrap = document.createElement('div'); wrap.id = 'u2hud';
   wrap.innerHTML = `<div class="u2line"><b class="c"></b><i class="r"></i></div>
     <div class="u2bar"><i></i></div>
+    <div class="u2stars"></div>
     <div class="u2kit"></div>`;
   const p = document.createElement('div'); p.id = 'u2prompt'; p.hidden = true;
   const b = document.createElement('div'); b.id = 'u2act'; b.setAttribute('role', 'button'); b.setAttribute('tabindex', '0');
@@ -47,6 +48,8 @@ export function buildHud(act) {
 #u2hud .u2bar{margin:4px 0 3px;width:118px;height:9px;margin-left:auto;border-radius:5px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);overflow:hidden}
 #u2hud .u2bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff5a4a,#ffd45e 45%,#5ce27a);transition:width .2s}
 #u2hud .u2kit{font:600 11px/1.45 ${F};color:#dbe9f0}
+#u2hud .u2stars{font:700 15px/1.15 ${F};color:#ff5a4a;letter-spacing:.1em;text-shadow:0 1px 4px #000}
+#u2hud .u2stars:empty{display:none}
 #u2prompt{position:fixed;z-index:3;right:calc(10px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));max-width:min(64vw,300px);box-sizing:border-box;padding:9px 13px;border-radius:12px;background:rgba(12,17,20,.86);border:1px solid rgba(255,255,255,.22);color:#fff;font:600 13px/1.35 ${F};text-align:right;pointer-events:none}
 #u2act{position:fixed;z-index:4;right:calc(16px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#ffe27a,#f5a623 62%,#c67a10);color:#20160a;font:800 15px ${F};letter-spacing:.06em;box-shadow:0 4px 16px rgba(0,0,0,.5),inset 0 -3px 8px rgba(0,0,0,.25);cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none}
 #u2act.idle{background:radial-gradient(circle at 35% 30%,#c9d6dd,#8c9aa3 62%,#67737a);color:#1d262b;opacity:.86}
@@ -88,6 +91,7 @@ export function paint() {
   el.wrap.querySelector('.c').textContent = money(S.cash);
   el.wrap.querySelector('.r').textContent = 'REP ' + S.rep;
   el.wrap.querySelector('.u2bar i').style.width = Math.max(2, S.health) + '%';
+  el.wrap.querySelector('.u2stars').textContent = S.wanted ? '★'.repeat(S.wanted) + '☆'.repeat(Math.max(0, 5 - S.wanted)) : '';
   const kit = [];
   kit.push(S.cans + (S.cans === 1 ? ' can' : ' cans'));
   kit.push(S.textas + (S.textas === 1 ? ' texta' : ' textas'));

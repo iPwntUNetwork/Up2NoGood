@@ -60,10 +60,27 @@ const world = {
   scene, camera: new THREE.PerspectiveCamera(), THREE, player: P, keys: { u: 0, d: 0, l: 0, r: 0 },
   metro: { stations: [['Flinders Street', -263, 98, ['Belgrave']], ['Richmond', 1414, 1365, ['Glen Waverley']], ['Brunswick', 1106, -5397, ['Upfield']]], live: new Map() },
   graffiti: { surfaces: new Map([['W-test', wall]]), apply(id, img) { applied.push([id, img && img.width]); wall.visible = true; return wall; }, clear() { } },
-  go(a, b) { went.push([a, b]); return true; }, rides: { nearest() { return null; } }, quality: {},
+  go(a, b) { went.push([a, b]); return true; }, quality: {},
+  rides: null,
 };
 const use = () => document.getElementById('u2act').dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
 const frames = n => { for (let i = 0; i < n; i++) G.updateGame(.016, world); };
+/* one parked Lime bike at 2.4 m, so riding can be tested */
+const bike = { id: 'lime-test', type: 'bike', x: 31.3, z: -84, heading: 0, y: 0, state: 'parked', battery: 80 };
+world.rides = {
+  spec: { bike: { name: 'Lime e-bike', topSpeed: 25 / 3.6, accel: 1.6, brake: 3.4, wheelbase: 1.12, wheelRadius: .335 }, scooter: { name: 'Lime e-scooter', topSpeed: 20 / 3.6, accel: 1.4, brake: 3, wheelbase: .94, wheelRadius: .14 } },
+  nearest(x, z, r) { return bike.state === 'parked' && Math.hypot(bike.x - x, bike.z - z) < r ? bike : null; },
+  take() {
+    if (bike.state !== 'parked') return null;
+    bike.state = 'ridden'; bike.sets = 0;
+    return {
+      ride: bike, spec: world.rides.spec[bike.type],
+      set(x, y, z, h, o) { bike.x = x; bike.z = z; bike.heading = h; bike.sets++; bike.lean = o && o.lean; },
+      park(x, z, h) { bike.state = 'parked'; bike.x = x; bike.z = z; bike.heading = h; },
+    };
+  },
+  collide() { },
+};
 const ok = [], bad = [];
 const T = (name, fn) => { try { fn(); ok.push(name); } catch (e) { bad.push(name + ': ' + e.message); console.log(e); } };
 
@@ -120,6 +137,68 @@ T('a menu holds the player still', () => {
   use();
   world.keys.u = 1; G.updateGame(.016, world);
   if (world.keys.u !== 0) throw Error('movement key still held');
+});
+/* ---------- riding ---------- */
+T('a bike is offered when you stand next to it', () => {
+  P.x = 31.3; P.z = -82.5; P.y = 0; document.getElementById('u2menu').hidden = true;
+  frames(40);
+  const p = document.getElementById('u2prompt');
+  if (!/RIDE/.test(p.textContent)) throw Error('prompt: ' + p.textContent);
+});
+T('the button takes the bike', () => { use(); if (bike.state !== 'ridden') throw Error('bike not taken'); });
+T('riding moves the player and the bike', () => {
+  const x0 = P.x, z0 = P.z;
+  world.keys.u = 1; frames(60); world.keys.u = 0;
+  if (Math.hypot(P.x - x0, P.z - z0) < .5) throw Error('player did not move: ' + (P.x - x0).toFixed(2));
+  if (!bike.sets) throw Error('bike model never placed');
+});
+T('steering turns while riding', () => {
+  world.keys.u = 1; const y0 = P.yaw; world.keys.r = 1; frames(30); world.keys.r = 0; world.keys.u = 0;
+  if (Math.abs(P.yaw - y0) < .02) throw Error('yaw did not change');
+});
+T('the button gets you off and parks the bike', () => { use(); frames(2); if (bike.state !== 'parked') throw Error('bike still ridden'); });
+
+/* ---------- the police ---------- */
+T('pins are on the small map', () => { const p = win.melbourneGame.places.filter(q => q.pin); if (p.length < 20) throw Error('only ' + p.length + ' pins'); });
+T('a wanted level shows on the hud', () => {
+  win.melbourneGame.charge(2, 'Test');
+  if (win.melbourneGame.state.wanted !== 2) throw Error('wanted ' + win.melbourneGame.state.wanted);
+  if (!/★/.test(document.getElementById('u2hud').textContent)) throw Error('no stars on the hud');
+});
+T('officers come looking', () => {
+  let n = 0;
+  for (let i = 0; i < 600 && !n; i++) { G.updateGame(.05, world); n = win.melbourneGame.cops; }
+  if (!n) throw Error('no officer appeared');
+});
+T('being caught costs cash and clears the heat', () => {
+  const before = win.melbourneGame.state.cash;
+  win.melbourneGame.charge(3, 'Test');
+  const copsBefore = win.melbourneGame.cops;
+  if (!copsBefore) throw Error('no officers to do the busting');
+  const st = win.melbourneGame;
+  st.bust(P, world);
+  if (st.state.wanted !== 0) throw Error('wanted not cleared');
+  if (st.state.cash >= before) throw Error('no cash taken');
+  if (st.cops !== 0) throw Error('officers still about');
+});
+T('patrols walk the beat with no wanted level', () => {
+  const st = win.melbourneGame;
+  st.state.wanted = 0; st.clearCops();
+  let n = 0;
+  for (let i = 0; i < 400 && !n; i++) { P.x = 31.3; P.z = -82.5; P.y = 0; G.updateGame(.05, world); n = st.cops; }
+  if (!n) throw Error('no patrol appeared');
+});
+T('a patrol sees you paint and the heat starts', () => {
+  const st = win.melbourneGame;
+  if (!st.cops) throw Error('no cop to see it');
+  st.state.wanted = 0;
+  P.x = 31.3; P.z = -86; P.y = 0;
+  const c = st.copList[0]; if (!c) throw Error('no cop in the list');
+  c.x = P.x + 5; c.z = P.z + 2; c.y = 0;            // put them in eyeline
+  st.state.cans = 3;
+  frames(20);
+  use();                                     // spray the test wall with an officer close by
+  if (!st.state.wanted) throw Error('painting in front of a cop did nothing — target=' + (st.target && st.target.kind) + ' toast=' + document.getElementById('u2toast').textContent + ' cans=' + st.state.cans + ' cops=' + st.cops + ' at=' + (st.copList[0] && (st.copList[0].x.toFixed(1) + ',' + st.copList[0].z.toFixed(1))) + ' player=' + P.x.toFixed(1) + ',' + P.z.toFixed(1));
 });
 await new Promise(res => setTimeout(res, 200));
 T('travel calls go()', () => { if (!went.length) throw Error('go() never called'); });

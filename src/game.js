@@ -12,7 +12,10 @@
 
 import { THREE } from './core.js';
 import { S, load, store, money, buildHud, paint, setTarget, toast, closePanel, panelOpen, blink } from './game/state.js';
-import { buildPlaces, updatePlaces, nearest, shopPanel, savePanel, propPanel, trainPanel, tramPanel, nearTram, PROPS, PLACES } from './game/places.js';
+import { buildPlaces, updatePlaces, nearest, shopPanel, savePanel, propPanel, trainPanel, tramPanel, nearTram, pinsFor, PROPS, PLACES } from './game/places.js';
+import { mount, dismount, drive, riding, speedKmh } from './game/ride.js';
+import { buildPolice, updatePolice, charge, setBustHook, clearCops, copCount, copList, bustNow } from './game/police.js';
+import { PINS } from './minimap.js';
 import { buildItems, updateItems, itemParts } from './game/items.js';
 import { buildTags, nearestWall, spray } from './game/tag.js';
 
@@ -49,14 +52,23 @@ function findTarget() {
   const wall = nearestWall(P);
   if (wall) return { kind: 'tag', verb: 'SPRAY', hint: 'SPRAY — this wall (' + wall.w.toFixed(1) + ' m' + (wall.painted ? ', already painted' : ', blank') + ')', wall };
   const n = nearest(P);
+  const bike = bikeNear();
+  if (bike && (!n || Math.hypot(bike.x - P.x, bike.z - P.z) < n.dist)) return { kind: 'ride', verb: 'RIDE', hint: 'RIDE — ' + bikeName(bike), bike };
   if (n) return Object.assign(n, { verb: n.kind === 'shop' || n.kind === 'paint' ? 'SHOP' : n.kind === 'save' ? 'SAVE' : n.kind === 'property' ? 'BUY' : 'RIDE' });
   const tram = nearTram(P);
   if (tram) return { kind: 'tram', place: tram, verb: 'RIDE', hint: 'CATCH A TRAM — ' + tram.name };
   return null;
 }
 
+const bikeName = b => ((world.rides && world.rides.spec && world.rides.spec[b.type]) || {}).name || 'Lime';
+function bikeNear() {
+  if (riding() || !world.rides) return null;
+  try { return world.rides.nearest(P.x, P.z, 3.4); } catch (e) { return null; }
+}
+
 function act() {
   if (panelOpen()) { closePanel(); return; }
+  if (riding()) { dismount(world, P); setTarget(null); return; }
   const t = target;
   if (!t) {
     if (swing()) return;
@@ -64,6 +76,7 @@ function act() {
     return;
   }
   if (t.kind === 'tag') { if (spray(world, t.wall)) { runFor = 0; } return; }
+  if (t.kind === 'ride') { if (mount(world, t.bike, P)) setTarget(null); return; }
   if (t.kind === 'shop' || t.kind === 'paint') return shopPanel(t.place);
   if (t.kind === 'save') return savePanel(t.place);
   if (t.kind === 'property') return propPanel(t.place);
@@ -78,6 +91,7 @@ function hurt(amount, why) {
   if (S.health <= 0) wasted(why);
 }
 function wasted(why) {
+  if (riding()) dismount(world, P);
   const home = PROPS.find(p => S.props.includes(p.id));
   const spot = home ? home.station : 'Flinders Street';
   const lost = Math.round(S.cash * .1);
@@ -106,6 +120,9 @@ export function startGame(world_) {
     buildItems(world.scene);
     buildTags(world);
     buildPlaces(world);
+    buildPolice(world.scene);
+    pinsFor(PINS);
+    setBustHook(() => { if (riding()) dismount(world, P); });
     paint();
     ready = true;
     toast('Melbourne. Paint walls for cash and rep. Pink poles are paint shops, blue is a train you can catch, green is a place to sleep.', 7000);
@@ -137,10 +154,12 @@ export function updateGame(dt, world_) {
       updatePlaces(P);
       return;
     }
+    if (riding()) drive(world, P, K || {}, dt);
     updateItems(P, dt, clock);
     updatePlaces(P);
     placeHeld(dt);
     rent(dt);
+    updatePolice(P, dt, world);
     /* a real fall costs a little health; a big jump is a train ride, not a fall */
     const drop = lastY - P.y;
     if (drop > 1.4 && drop < 8 && !P.u) hurt(4, 'a fall');
@@ -150,8 +169,8 @@ export function updateGame(dt, world_) {
     check -= dt;
     if (check <= 0) {
       check = .18;
-      const t = findTarget();
-      const sig = t ? t.kind + (t.place ? t.place.name : '') + (t.wall ? t.wall.id : '') : '';
+      const t = riding() ? { kind: 'off', verb: 'OFF', hint: 'RIDING — ' + Math.round(speedKmh()) + ' km/h · USE to get off' } : findTarget();
+      const sig = t ? t.kind + (t.place ? t.place.name : '') + (t.wall ? t.wall.id : '') + (t.bike ? t.bike.id : '') + (t.kind === 'off' ? Math.round(speedKmh() / 4) : '') : '';
       const was = target ? target.kind + (target.place ? target.place.name : '') + (target.wall ? target.wall.id : '') : '';
       target = t;
       if (sig !== was) setTarget(t);
@@ -162,4 +181,4 @@ export function updateGame(dt, world_) {
 }
 
 /* handy from the browser console: window.melbourneGame */
-if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, act, save: () => store(P), places: PLACES };
+if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, get riding() { return riding(); }, get cops() { return copCount(); }, get copList() { return copList(); }, act, save: () => store(P), places: PLACES, charge, clearCops, bust: bustNow };
