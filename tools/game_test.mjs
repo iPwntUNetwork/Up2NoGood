@@ -58,7 +58,7 @@ const scene = new THREE.Scene();
 const P = { x: 31.3, y: 0, z: -86, yaw: 0, u: 0, run: 0, vx: 0, vz: 0 };
 const world = {
   scene, camera: new THREE.PerspectiveCamera(), THREE, player: P, keys: { u: 0, d: 0, l: 0, r: 0 },
-  metro: { stations: [['Flinders Street', -263, 98, ['Belgrave']], ['Richmond', 1414, 1365, ['Glen Waverley']], ['Brunswick', 1106, -5397, ['Upfield']]], live: new Map() },
+  metro: { stations: [['Flinders Street', -263, 98, ['Belgrave']], ['Richmond', 1414, 1365, ['Glen Waverley']], ['Brunswick', 1106, -5397, ['Upfield']]], live: new Map(), spot(x, z) { return [x + 3, z + 3, 0, .5]; } },
   graffiti: { surfaces: new Map([['W-test', wall]]), apply(id, img) { applied.push([id, img && img.width]); wall.visible = true; return wall; }, clear() { } },
   go(a, b) { went.push([a, b]); return true; }, quality: {},
   rides: null,
@@ -183,10 +183,53 @@ T('being caught costs cash and clears the heat', () => {
   if (st.state.cash >= before) throw Error('no cash taken');
   if (st.cops !== 0) throw Error('officers still about');
 });
+/* ---------- police stations ---------- */
+T('there are police stations, and a sign at each', () => {
+  const list = win.melbourneGame.policeStations;
+  if (list.length < 20) throw Error('only ' + list.length + ' stations');
+  P.x = 20; P.z = -20; P.y = 0;
+  for (let i = 0; i < 30; i++) G.updateGame(.05, world);
+  const st = list.slice().sort((a, b) => Math.hypot(a.x - 20, a.z + 20) - Math.hypot(b.x - 20, b.z + 20))[0];
+  if (st.n !== 'Melbourne East') throw Error('nearest to Flinders Lane is ' + st.n);
+  const sign = scene.getObjectByName('police_sign:' + st.n);
+  if (!sign) throw Error('no sign for ' + st.n);
+  const gy = isFinite(st.sy) ? st.sy : st.y;   /* wherever it was actually stood up */
+  const box = new THREE.Box3().setFromObject(sign);
+  if (box.min.y < gy - .5) throw Error('sign sank into the ground: ' + box.min.y.toFixed(1) + ' vs ' + gy.toFixed(1));
+  if (box.max.y > gy + 4) throw Error('sign is in the air: ' + box.max.y.toFixed(1) + ' vs ' + gy.toFixed(1));
+  /* the projection: Werribee is ~28 km west, Frankston ~39 km south of the city, Ringwood ~21 km east */
+  const at = n => list.find(s => s.n === n);
+  if (!(at('Werribee').x < -20000)) throw Error('Werribee is not 20+ km west: ' + at('Werribee').x);
+  if (!(at('Frankston').z > 30000)) throw Error('Frankston is not 30+ km south: ' + at('Frankston').z);
+  if (!(at('Ringwood').x > 18000)) throw Error('Ringwood is not east: ' + at('Ringwood').x);
+  if (!(at('Broadmeadows').z < -12000)) throw Error('Broadmeadows is not north: ' + at('Broadmeadows').z);
+  console.log('   ' + list.length + ' police stations on record');
+});
+T('getting busted puts you outside the nearest police station', () => {
+  const st = win.melbourneGame;
+  P.x = 20; P.z = -20; P.y = 0;
+  const near = st.policeStations.slice().sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
+  went.length = 0;
+  st.charge(3, 'Test');
+  st.bust(P, world);
+  if (!went.length) throw Error('nothing moved the player');
+  const [gx, gz] = went[went.length - 1];
+  if (Math.hypot(gx - near.x, gz - near.z) > .01) throw Error('respawned at ' + gx.toFixed(0) + ',' + gz.toFixed(0) + ' but ' + near.n + ' is at ' + near.x.toFixed(0) + ',' + near.z.toFixed(0));
+  const t = document.getElementById('u2toast');
+  if (!/Police Station/.test(t.textContent)) throw Error('toast: ' + t.textContent);
+  if (!new RegExp(near.n).test(t.textContent)) throw Error('toast does not name ' + near.n + ': ' + t.textContent);
+});
+T('the station it picks is the nearest one', () => {
+  const st = win.melbourneGame;
+  const near = st.policeStations.slice().sort((a, b) => Math.hypot(a.x - 1396, a.z + 1636) - Math.hypot(b.x - 1396, b.z + 1636))[0];
+  if (near.n !== 'Fitzroy') throw Error('nearest to Fitzroy is ' + near.n);
+});
+
 /* ---------- the body ---------- */
 T('the player has a body, wearing all of it', () => {
   const A = win.melbourneGame.avatar;
   if (!A) throw Error('no avatar');
+  P.x = 31.3; P.z = -86; P.y = 0; frames(2);
   if (!A.root.visible) throw Error('body is hidden while standing still');
   if (A.outfit.length !== 6) throw Error('outfit list: ' + A.outfit.join(', '));
   let meshes = 0; A.root.traverse(o => { if (o.isMesh) meshes++; });

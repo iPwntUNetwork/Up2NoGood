@@ -4,6 +4,7 @@
    a quarter of your cash and a night in the cells. */
 import { THREE, Batch, MAT, th, phys } from '../core.js';
 import { S, toast, paint, money } from './state.js';
+import { stations, nearestStation, placeSign } from './stations.js';
 
 const COPS = [];
 let scene = null, shapes = null, quiet = 0, cool = 0, alive = false, onBust = null, patrolT = 0;
@@ -76,13 +77,34 @@ function bust(P, world) {
   clearCops(); quiet = 0; cool = 6;
   if (onBust) { try { onBust(); } catch (e) { console.error(e); } }
   paint();
-  toast('BUSTED. A night in the cells and ' + money(lost) + ' gone. You wake up at the nearest station.', 5200);
+  /* straight to the nearest police station, not a train platform */
+  let where = null;
   try {
-    const list = (world.metro && world.metro.stations) || [];
-    let best = null, bd = 1e9;
-    for (const s of list) { const d = Math.hypot(s[1] - P.x, s[2] - P.z); if (d < bd) { bd = d; best = s; } }
-    if (best) world.go(best[0]);
+    const st = nearestStation(P);
+    const list = [st].concat(stations().filter(q => q !== st).sort((a, b) =>
+      Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)));
+    for (const q of list.slice(0, 3)) {
+      if (!q) continue;
+      let spot = null;
+      try { spot = world.metro && world.metro.spot ? world.metro.spot(q.x, q.z) : null; } catch (e) { spot = null; }
+      if (!spot) continue;              // nothing out there to stand on
+      if (!world.go(q.x, q.z)) continue;
+      where = q;
+      try { placeSign(q, spot[0], spot[1], spot[2], spot[3]); } catch (e) { console.error(e); }
+      break;
+    }
   } catch (e) { console.error(e); }
+  if (!where) {
+    /* nowhere to hold you: fall back to the nearest railway station, as it used to */
+    try {
+      const list = (world.metro && world.metro.stations) || [];
+      let best = null, bd = 1e9;
+      for (const s of list) { const d = Math.hypot(s[1] - P.x, s[2] - P.z); if (d < bd) { bd = d; best = s; } }
+      if (best && world.go(best[0])) where = { n: best[0] };
+    } catch (e) { console.error(e); }
+  }
+  toast('BUSTED. A night in the cells and ' + money(lost) + ' gone. You wake up outside ' +
+    (where ? (/Police Station$/.test(where.n) ? where.n : where.n + ' Police Station') : 'the local station') + '.', 5600);
 }
 
 export function updatePolice(P, dt, world) {
