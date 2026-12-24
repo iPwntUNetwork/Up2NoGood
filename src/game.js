@@ -19,6 +19,7 @@ import { PINS } from './minimap.js';
 import { buildCars, updateCars, nearestStealable, hintFor as carHint, steal, driveCar, exitCar, drivingCar, carSpeed, setHitHook, liveCars, stealing, trafficList } from './game/cars.js';
 import { nearestPerson, holdUp, tickMug, robHint } from './game/mug.js';
 import { buildAvatar } from './game/avatar.js';
+import { buildStations, updateStations, stations } from './game/stations.js';
 import { PARKED } from './props.js';
 import { buildItems, updateItems, itemParts } from './game/items.js';
 import { buildTags, nearestWall, spray } from './game/tag.js';
@@ -141,9 +142,12 @@ export function startGame(world_) {
     buildPolice(world.scene);
     buildCars(world);
     avatar = buildAvatar(world.scene);
+    buildStations(world);
+    updateStations(P, 1);   // any station already in sight gets its board
     setHitHook((n, why) => { hurt(n, why); toast('Hit by ' + why + ' — ' + n + ' health gone.', 2200); });
     pinsFor(PINS);
-    setBustHook(() => { if (riding()) dismount(world, P); });
+    /* out of whatever you were in before the cells, or the car would drag you back off the station step */
+    setBustHook(() => { if (drivingCar()) exitCar(P); if (riding()) dismount(world, P); });
     paint();
     ready = true;
     toast('Melbourne. Paint walls for cash and rep. Pink poles are paint shops, blue is a train you can catch, green is a place to sleep.', 7000);
@@ -185,6 +189,7 @@ export function updateGame(dt, world_) {
     placeHeld(dt);
     rent(dt);
     updatePolice(P, dt, world);
+    updateStations(P, dt);
     /* a real fall costs a little health; a big jump is a train ride, not a fall */
     const drop = lastY - P.y;
     if (drop > 1.4 && drop < 8 && !P.u) hurt(4, 'a fall');
@@ -206,4 +211,4 @@ export function updateGame(dt, world_) {
 }
 
 /* handy from the browser console: window.melbourneGame */
-if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, get riding() { return riding(); }, get cops() { return copCount(); }, get copList() { return copList(); }, act, save: () => store(P), places: PLACES, charge, clearCops, bust: bustNow, parked: PARKED, liveParked: liveCars(), get driving() { return drivingCar(); }, get inCar() { return drivingCar(); }, get stealing() { return stealing(); }, get traffic() { return trafficList(); }, get avatar() { return avatar; } };
+if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, get riding() { return riding(); }, get cops() { return copCount(); }, get copList() { return copList(); }, act, save: () => store(P), places: PLACES, charge, clearCops, bust: bustNow, parked: PARKED, liveParked: liveCars(), get driving() { return drivingCar(); }, get inCar() { return drivingCar(); }, get stealing() { return stealing(); }, get traffic() { return trafficList(); }, get avatar() { return avatar; }, get policeStations() { return stations(); } };
