@@ -352,6 +352,56 @@ T('a patrol sees you paint and the heat starts', () => {
   use();                                     // spray the test wall with an officer close by
   if (!st.state.wanted) throw Error('painting in front of a cop did nothing — target=' + (st.target && st.target.kind) + ' toast=' + document.getElementById('u2toast').textContent + ' cans=' + st.state.cans + ' cops=' + st.cops + ' at=' + (st.copList[0] && (st.copList[0].x.toFixed(1) + ',' + st.copList[0].z.toFixed(1))) + ' player=' + P.x.toFixed(1) + ',' + P.z.toFixed(1));
 });
+/* ---------- one button per action ---------- */
+const labels = () => [...document.querySelectorAll('#u2acts .u2x')].map(d => d.textContent.trim());
+const tap = label => {
+  const d = [...document.querySelectorAll('#u2acts .u2x')].find(q => q.textContent.trim() === label);
+  if (!d) throw Error('no ' + label + ' button, only: ' + labels().join(','));
+  d.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+  return d;
+};
+T('a wall and a bike get a button each', () => {
+  const st = win.melbourneGame;
+  if (st.riding) { P.x = 31.3; P.z = -86; frames(40); }
+  P.x = 31.3; P.z = -86; P.y = 0; bike.state = 'parked'; frames(40);
+  if (st.riding) throw Error('still riding');
+  const main = document.getElementById('u2act').firstChild.textContent;
+  if (!/SPRAY/.test(main)) throw Error('big button says ' + main);
+  if (!labels().includes('RIDE')) throw Error('no RIDE button, only: ' + labels().join(','));
+  tap('RIDE');
+  frames(10);
+  if (!st.riding) throw Error('tapping RIDE did not put us on the bike');
+  if (!labels().every(l => l !== 'RIDE')) throw Error('the bike button is still there while riding');
+});
+T('getting off is its own button', () => {
+  const st = win.melbourneGame;
+  const main = document.getElementById('u2act').firstChild.textContent;
+  if (!/OFF/.test(main)) throw Error('big button says ' + main + ' while riding');
+  use();
+  if (st.riding) throw Error('still riding after the button');
+});
+
+/* ---------- the crowd's clothes tables must cover every look ---------- */
+T('every crowd look has clothes', () => {
+  const src = fs.readFileSync(new URL('../src/people.js', import.meta.url), 'utf8');
+  const cast = src.slice(src.indexOf('export const CAST = ['), src.indexOf('];', src.indexOf('export const CAST = [')));
+  const looks = (cast.match(/\bf => \{/g) || []).length;
+  const rowCount = name => {
+    const k = src.indexOf(name + ' = [');
+    let d = 0, n = 0, i = src.indexOf('[', k);
+    for (; i < src.length; i++) {
+      if (src[i] === '[') { d++; if (d === 2) n++; } else if (src[i] === ']') { d--; if (!d) break; }
+    }
+    return n;
+  };
+  if (!looks) throw Error('could not count the looks');
+  if (looks < 10) throw Error('only found ' + looks + ' looks — the counter is wrong');
+  for (const t of ['TP', 'BT', 'AC']) {
+    const n = rowCount(t);
+    if (n < looks) throw Error(t + ' has ' + n + ' rows for ' + looks + ' looks — the extra looks crash the crowd build');
+  }
+});
+
 await new Promise(res => setTimeout(res, 200));
 T('travel calls go()', () => { if (!went.length) throw Error('go() never called'); });
 

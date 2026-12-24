@@ -23,7 +23,7 @@ export function store(P) {
 export const money = n => '$' + Math.round(n).toLocaleString('en-AU');
 
 /* ---------- the furniture ---------- */
-let el = {}, onAct = null, target = null, toasting = 0, flash = 0;
+let el = {}, onAct = null, toasting = 0, flash = 0;
 const px = v => Math.round(v) + 'px';
 
 export function buildHud(act) {
@@ -34,13 +34,16 @@ export function buildHud(act) {
     <div class="u2stars"></div>
     <div class="u2kit"></div>`;
   const p = document.createElement('div'); p.id = 'u2prompt'; p.hidden = true;
+  /* one big button for whatever is nearest, and a stack of smaller ones for everything else in
+     reach: painting a wall, robbing someone and getting in a car are three separate taps */
   const b = document.createElement('div'); b.id = 'u2act'; b.setAttribute('role', 'button'); b.setAttribute('tabindex', '0');
   b.setAttribute('aria-label', 'Do the thing nearest you'); b.innerHTML = '<span>USE</span>';
+  const st = document.createElement('div'); st.id = 'u2acts';
   const t = document.createElement('div'); t.id = 'u2toast'; t.setAttribute('role', 'status');
   const fl = document.createElement('div'); fl.id = 'u2flash';
   const m = document.createElement('div'); m.id = 'u2menu'; m.hidden = true;
   m.innerHTML = '<div class="card"><div class="head"><b class="title"></b><button class="x" aria-label="Close">×</button></div><div class="sub"></div><div class="rows"></div><div class="foot"></div></div>';
-  document.body.appendChild(wrap); document.body.appendChild(p); document.body.appendChild(b); document.body.appendChild(t); document.body.appendChild(fl); document.body.appendChild(m);
+  document.body.appendChild(wrap); document.body.appendChild(p); document.body.appendChild(st); document.body.appendChild(b); document.body.appendChild(t); document.body.appendChild(fl); document.body.appendChild(m);
   const cs = document.createElement('style');
   cs.textContent = `#u2hud{position:fixed;z-index:3;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));font:700 13px/1.3 ${F};color:#fff;text-align:right;pointer-events:none;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.5)}
 #u2hud .c{color:#8ff08a;font-size:20px;letter-spacing:.02em}
@@ -54,6 +57,9 @@ export function buildHud(act) {
 #u2act{position:fixed;z-index:4;right:calc(16px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#ffe27a,#f5a623 62%,#c67a10);color:#20160a;font:800 15px ${F};letter-spacing:.06em;box-shadow:0 4px 16px rgba(0,0,0,.5),inset 0 -3px 8px rgba(0,0,0,.25);cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none}
 #u2act.idle{background:radial-gradient(circle at 35% 30%,#c9d6dd,#8c9aa3 62%,#67737a);color:#1d262b;opacity:.86}
 #u2act.on{transform:scale(.94)}
+#u2acts{position:fixed;z-index:4;right:calc(16px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));width:84px;pointer-events:none}
+#u2acts .u2x{position:absolute;right:0;width:66px;height:66px;margin-right:9px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#4a5b66,#2c3841 62%,#1d262c);color:#eaf4f9;font:800 11px/1.1 ${F};letter-spacing:.04em;text-align:center;border:1px solid rgba(255,255,255,.28);box-shadow:0 3px 12px rgba(0,0,0,.5),inset 0 -2px 6px rgba(0,0,0,.3);cursor:pointer;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none}
+#u2acts .u2x.on{transform:scale(.92);background:radial-gradient(circle at 35% 30%,#ffe27a,#f5a623 62%,#c67a10);color:#20160a}
 #u2toast{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(126px + env(safe-area-inset-bottom));max-width:min(86vw,440px);box-sizing:border-box;padding:10px 16px;border-radius:12px;background:rgba(10,15,18,.9);border:1px solid rgba(255,255,255,.16);color:#fff;font:600 13.5px/1.35 ${F};text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
 #u2toast.on{opacity:1}
 #u2flash{position:fixed;inset:0;z-index:3;background:#fff;opacity:0;pointer-events:none}
@@ -74,12 +80,21 @@ export function buildHud(act) {
 #u2menu .row em{font-style:normal;color:#8ff08a}
 #u2menu .foot{padding:8px 14px 14px;color:#8598a3;font:600 11.5px/1.4 ${F}}
 #u2menu input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:#0e1418;color:#fff;font:700 15px ${F}}
-@media (max-width:420px){#u2act{width:74px;height:74px;font-size:14px}#u2hud .c{font-size:18px}#u2prompt{bottom:calc(96px + env(safe-area-inset-bottom))}}`;
+@media (max-width:420px){#u2act{width:74px;height:74px;font-size:14px}#u2acts{width:74px}#u2acts .u2x{width:58px;height:58px;font-size:10.5px;margin-right:8px}#u2hud .c{font-size:18px}#u2prompt{bottom:calc(96px + env(safe-area-inset-bottom))}}`;
   document.head.appendChild(cs);
-  el = { wrap, prompt: p, act: b, toast: t, flash: fl, menu: m, title: m.querySelector('.title'), sub: m.querySelector('.sub'), rows: m.querySelector('.rows'), foot: m.querySelector('.foot') };
+  el = { wrap, prompt: p, act: b, stack: st, toast: t, flash: fl, menu: m, title: m.querySelector('.title'), sub: m.querySelector('.sub'), rows: m.querySelector('.rows'), foot: m.querySelector('.foot') };
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); if (onAct) onAct(); });
   for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => b.classList.remove('on'));
   b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (onAct) onAct(); } });
+  /* every extra button does its own thing */
+  st.addEventListener('pointerdown', e => {
+    const d = e.target && e.target.closest ? e.target.closest('.u2x') : null;
+    if (!d) return;
+    e.preventDefault(); e.stopPropagation();
+    d.classList.add('on'); setTimeout(() => d.classList.remove('on'), 140);
+    const a = extras[+d.dataset.i];
+    if (a && a.run) a.run();
+  });
   m.querySelector('.x').addEventListener('click', closePanel);
   paint();
   return el;
@@ -100,16 +115,41 @@ export function paint() {
   el.wrap.querySelector('.u2kit').textContent = kit.join('  ·  ');
 }
 
-/* the line of text above the button, e.g. "SPRAY — tag this wall" */
-export function setTarget(t) {
-  target = t;
-  if (!el.prompt) return;
-  if (!t) { el.prompt.hidden = true; el.act.classList.add('idle'); return; }
-  el.prompt.hidden = false; el.prompt.textContent = t.hint;
-  el.act.firstChild.textContent = t.verb || 'USE';
-  el.act.classList.toggle('idle', !t.verb);
+/* the buttons: the nearest thing gets the big one, everything else in reach stacks above it.
+   Each entry is { verb, hint, run } and gets its own tap, so you never have to guess which of the
+   wall, the car and the bloke is going to be picked. */
+let extras = [], mainAction = null;
+const narrow = () => { try { return !!(window.matchMedia && window.matchMedia('(max-width:420px)').matches); } catch (e) { return false; } };
+const safe = ' + env(safe-area-inset-bottom)';
+
+export function setActions(list) {
+  if (!el.act) return;
+  list = list || [];
+  const main = list[0] || null, rest = list.slice(1, 5);
+  mainAction = main; extras = rest;
+  el.act.firstChild.textContent = main && main.verb ? main.verb : 'USE';
+  el.act.classList.toggle('idle', !main || !main.verb);
+  if (el.prompt) { el.prompt.hidden = !main; if (main) el.prompt.textContent = main.hint || main.verb || ''; }
+  if (!el.stack) return;
+  while (el.stack.children.length > rest.length) el.stack.removeChild(el.stack.lastChild);
+  while (el.stack.children.length < rest.length) {
+    const d = document.createElement('div'); d.className = 'u2x';
+    d.setAttribute('role', 'button'); d.setAttribute('tabindex', '0');
+    el.stack.appendChild(d);
+  }
+  const sm = narrow(), P0 = sm ? 74 : 84, E = sm ? 58 : 66, GAP = 10;
+  [...el.stack.children].forEach((d, i) => {
+    const a = rest[i];
+    d.textContent = a.verb || 'USE';
+    d.setAttribute('aria-label', a.hint || a.verb || 'do it');
+    d.dataset.i = i;
+    d.style.bottom = 'calc(' + (P0 + GAP + i * (E + GAP)) + 'px' + safe + ')';
+  });
+  if (el.prompt) el.prompt.style.bottom = 'calc(' + (20 + P0 + GAP + rest.length * (E + GAP) + (rest.length ? 8 : 10)) + 'px' + safe + ')';
 }
-export const getTarget = () => target;
+export const actionAt = i => (i ? extras[i - 1] : mainAction) || null;
+export const getTarget = () => mainAction;
+
 
 export function toast(text, ms = 2200) {
   if (!el.toast) return;
