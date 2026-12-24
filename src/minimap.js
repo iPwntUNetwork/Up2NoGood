@@ -3,6 +3,8 @@ import { W } from './core.js';
 import ST from './streets.json';
 import { H, arr } from './city/data.js';
 import { M, TS, live, ids, tk, decode, inCity } from './metro/data.js';
+/* Pins the game adds to the small map: { x, z, c }. Anything in here is drawn as a dot. */
+export const PINS = [];
 /* Bird's-eye street map: square, top left, heading-up. Drawn once to a north-fixed sheet, then rotated under a fixed arrow. */
 const K = 3, CS = 192; // painted on demand in 192 m squares at 3 px per metre
 const LANDMARK = new Set([22820458, 46418011, 17036922, 22930831, 46194494, 24530652, 46503614, 46854371, 46218295, 46865640, 46751453, 14665796, 33261083, 14251243, 26564392, 26564416, 46409895, 46224230, 17037928, 32943319, 46218297]);
@@ -58,6 +60,7 @@ export function buildMinimap(metro) { const STN = M.stations.filter(s => !inCity
     for (const o of [0, 6, -6, 10, -10]) for (const [a, p] of vis) { if (used[a.n] || (o && !a.wide)) continue; let r = a.a - P.yaw; r = Math.atan2(Math.sin(r), Math.cos(r)); if (r > Math.PI / 2) r -= Math.PI; else if (r <= -Math.PI / 2) r += Math.PI; const t = a.n.replace('Street', 'St').replace('Lane', 'Ln').replace('Place', 'Pl'); if (text(t, p[0] - Math.sin(r) * o, p[1] + Math.cos(r) * o, r, fs, '#fff', x.measureText(t).width)) used[a.n] = 1; }
     x.font = `600 ${fs * .9}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`; for (const [t, X, Z] of PL) { if (Math.abs(X - P.x) > 110 || Math.abs(Z - P.z) > 110) continue; const p = at(X, Z); text(t, p[0], p[1], 0, fs * .9, '#ffd98a', x.measureText(t).width); }
     if (rides && !P.u) { x.fillStyle = '#4be33f'; x.strokeStyle = '#0f3d12'; x.lineWidth = .8; for (const r of rides.active) { const p = at(r.x, r.z); if (p[0] > 3 && p[1] > 3 && p[0] < n - 3 && p[1] < n - 3) { x.beginPath(); x.arc(p[0], p[1], 2.1, 0, 7); x.fill(); x.stroke(); } } }
+    if (PINS.length) { for (const p of PINS) { if (p.x < P.x - 105 || p.x > P.x + 105 || p.z < P.z - 105 || p.z > P.z + 105) continue; const q = at(p.x, p.z); if (q[0] < 5 || q[1] < 5 || q[0] > n - 5 || q[1] > n - 5) continue; x.beginPath(); x.arc(q[0], q[1], 3.1, 0, 7); x.fillStyle = p.c; x.fill(); x.lineWidth = 1.1; x.strokeStyle = '#0b1013'; x.stroke(); } }
     for (const p of pins) if (p) { x.save(); x.translate(p[0], p[1]); x.fillStyle = p[2]; x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.beginPath(); x.arc(0, 0, 8.5, 0, 7); x.fill(); x.stroke(); glyph(p[3], 8.5); x.restore(); }
     x.fillStyle = '#10161a'; x.beginPath(); x.arc(na, nb, 7.5, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = '800 10px system-ui,-apple-system,Roboto,sans-serif'; x.fillText('N', na, nb + .5);
     x.save(); x.translate(cx, cy); x.beginPath(); x.moveTo(0, -9); x.lineTo(6.5, 7); x.lineTo(0, 3.6); x.lineTo(-6.5, 7); x.closePath(); x.fillStyle = '#fff'; x.strokeStyle = '#10161a'; x.lineWidth = 3; x.stroke(); x.fill(); x.restore();

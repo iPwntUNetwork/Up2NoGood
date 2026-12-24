@@ -3,6 +3,7 @@
    canvas and hands it to the panel. One can of paint a wall, or a texta for a small one. */
 import { THREE } from '../core.js';
 import { S, toast, money, paint as repaint, blink } from './state.js';
+import { nearestCopDist, charge } from './police.js';
 
 const walls = [];                 // { id, x, z, y, w, h, mesh, painted }
 const grid = new Map();           // 40 m cells -> indices
@@ -20,7 +21,8 @@ export function buildTags(world) {
     for (let i = 0; i < p.count; i++) { const x = p.getX(i) + ox, y = p.getY(i) + oy, z = p.getZ(i) + oz; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     const w = Math.max(x1 - x0, z1 - z0), h = y1 - y0;
     if (h < .9 || w < 1.2) continue;
-    const e = { id, mesh: m, x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: (y0 + y1) / 2, w, h, painted: m.visible };
+    const ax = (x1 - x0) >= (z1 - z0) ? 0 : 1;               // 0: the wall runs along x, 1: along z
+    const e = { id, mesh: m, x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: (y0 + y1) / 2, w, h, y0, y1, ax, hw: w / 2, painted: m.visible };
     const k = gk(e.x, e.z), a = grid.get(k); a ? a.push(walls.length) : grid.set(k, [walls.length]);
     walls.push(e);
   }
@@ -28,13 +30,19 @@ export function buildTags(world) {
 }
 
 /* the closest blank-ish panel you can reach: 4.5 m away, not up a storey */
-export function nearestWall(P, reach = 4.5) {
+export function nearestWall(P, reach = 3) {
   let best = null, bd = reach;
   const i0 = Math.floor(P.x / CELL), j0 = Math.floor(P.z / CELL);
   for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const n of grid.get(i + ',' + j) || []) {
-    const e = walls[n], d = Math.hypot(e.x - P.x, e.z - P.z);
-    if (d >= bd || Math.abs(e.y - P.y) > 3.2) continue;
-    if (e.h < 1.6 && P.y > e.y + 1) continue;
+    const e = walls[n];
+    /* distance to the panel itself, not to its middle: a long wall can be right next to
+       you while its centre is metres away */
+    const along = Math.max(0, (e.ax ? Math.abs(P.z - e.z) : Math.abs(P.x - e.x)) - e.hw);
+    const across = Math.max(0, (e.ax ? Math.abs(P.x - e.x) : Math.abs(P.z - e.z)) - .35);
+    const d = Math.hypot(along, across);
+    if (d >= bd) continue;
+    /* you can reach a panel whose bottom is below your head and whose top is above your feet */
+    if (e.y0 > P.y + 2.2 || e.y1 < P.y - .8) continue;
     bd = d; best = e;
   }
   return best;
@@ -118,6 +126,7 @@ export function spray(world, wall) {
   const rep = 1 + Math.round(area * .12) + (over ? 1 : 0);
   S.cash += cash; S.rep += rep; S.tags++;
   wall.painted = true;
+  try { const P = world.player; if (P && nearestCopDist(P) < 22) charge(1, 'A cop watched you paint that.'); } catch (e) { }
   blink();
   repaint();
   toast((over ? 'Went over an old piece' : 'Fresh wall') + ' — ' + wall.w.toFixed(1) + ' m of wall, ' + money(cash) + ', +' + rep + ' rep' + (gear === 'texta' ? ' (texta)' : ''), 2400);

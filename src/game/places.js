@@ -4,6 +4,7 @@
 import { THREE, Batch, MAT, th } from '../core.js';
 import { LITE } from '../quality.js';
 import { S, money, paint, toast, blink, openPanel, closePanel, store } from './state.js';
+import { charge } from './police.js';
 import pois from '../pois.json';
 import { M } from '../metro/data.js';
 
@@ -96,7 +97,7 @@ export function buildPlaces(world) {
 }
 
 /* ---------- the marker: a coloured pole and a ring on the ground ---------- */
-const COLOUR = { shop: '#ffd45e', paint: '#ff8ad2', save: '#8ff08a', property: '#8ad4ff' };
+export const COLOUR = { shop: '#ffd45e', paint: '#ff8ad2', save: '#8ff08a', property: '#8ad4ff' };
 function mark(place) {
   if (place.mark) return place.mark;
   const c = COLOUR[place.kind] || '#fff';
@@ -116,6 +117,14 @@ export function updatePlaces(P) {
     if (far < (LITE ? 70 : 120)) { if (!p.mark) mark(p); p.mark.visible = true; }
     else if (p.mark) p.mark.visible = false;
   }
+}
+
+/* the game puts every place on the small map: pins.js owns the list, this fills it */
+let pinAdded = null;
+export function pinsFor(list) {
+  pinAdded = list;
+  for (const p of PLACES) if (!p.pin) { p.pin = { x: p.x, z: p.z, c: COLOUR[p.kind] || '#fff', n: p.kind === 'property' ? p.name : p.kind === 'save' ? p.name + ' (save)' : p.name }; list.push(p.pin); }
+  return list;
 }
 
 /* ---------- what is close enough to use ---------- */
@@ -169,7 +178,7 @@ export function shopPanel(place) {
     onPick: () => {
       const take = 45 + Math.round(Math.random() * 120);
       S.cash += take; S.rep = Math.max(0, S.rep - 4); S.robbed = (S.robbed || []).concat(place.name);
-      paint(); toast('You leaned on the counter and walked out with ' + money(take) + '. Rep -4. They will remember your face.', 3200); blink(); closePanel();
+      paint(); toast('You leaned on the counter and walked out with ' + money(take) + '. Rep -4. They will remember your face.', 3200); blink(); closePanel(); charge(2, 'The till was shaken.');
     },
   });
   openPanel({ title: place.name, sub: place.kind === 'paint' ? 'Paint supply · ' + money(S.cash) + ' on you' : TITLES[place.cat] + ' · ' + money(S.cash) + ' on you', rows, foot: 'Prices are Melbourne prices. Walk away whenever you like.' });
@@ -202,7 +211,7 @@ export function propPanel(place) {
   openPanel({
     title: p.name, sub: p.blurb + ' · ' + money(p.price) + ' · pays ' + money(p.rent) + ' a minute',
     rows: [
-      { label: owned ? 'Already yours' : 'Buy it', right: money(p.price), cls: S.cash >= p.price ? 'good' : 'warn', disabled: S.cash < p.price, note: 'safehouse · save point · rent', onPick: () => { if (!buy({ price: p.price })) return; S.props.push(p.id); paint(); toast(p.name + ' is yours. ' + money(p.rent) + ' a minute in rent.', 3000); blink(); closePanel(); } },
+      { label: owned ? 'Already yours' : 'Buy it', right: money(p.price), cls: S.cash >= p.price ? 'good' : 'warn', disabled: S.cash < p.price, note: 'safehouse · save point · rent', onPick: () => { if (!buy({ price: p.price })) return; S.props.push(p.id); if (place.pin) place.pin.c = COLOUR.save; paint(); toast(p.name + ' is yours. ' + money(p.rent) + ' a minute in rent.', 3000); blink(); closePanel(); } },
       { label: 'Never mind', onPick: closePanel },
     ],
     foot: 'Cash you need: ' + money(Math.max(0, p.price - S.cash)) + '. Painting walls is the quickest way to it.',
