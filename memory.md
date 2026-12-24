@@ -41,12 +41,14 @@ Done:
 - Full-screen map: tap the small map, slide it, tap a place to respawn there.
 - Touch controls (D-pad), and lighter settings for phones and tablets.
 - Building from source, GitHub and the live site are set up.
-- Map credits on screen (24 Dec 2026), done on the full-screen map only. A small pill at the bottom left shows "© OpenStreetMap contributors" all the time; a tap opens the rest of the list (Overture, City of Melbourne, Geoscience Australia, Vicmap, SRTM). Markup is in `buildMapView` in `src/metro/mapview.js`, styles are the `#netmap .cr` rules in `src/index.html`. It is plain text, with no links; each licence still needs reading in full before publishing.
+- Map credits on screen (24 Dec 2026). Two places, both plain text with no links:
+  - Full-screen map: a small pill at the bottom left shows "© OpenStreetMap contributors" all the time; a tap opens the rest of the list (Overture, City of Melbourne, Geoscience Australia, Vicmap, SRTM). Markup is in `buildMapView` in `src/metro/mapview.js`, styles are the `#netmap .cr` rules in `src/index.html`.
+  - Game screen: the words "© OpenStreetMap contributors" in a small strip under the small map, made in `buildMinimap` in `src/minimap.js`; styles are the `#mapcredit` rule in `src/index.html`. It is positioned from the same `clamp(118px,35vmin,196px)` size as `#minimap`, so keep the two in step if that size changes.
+  - Each licence still needs reading in full before publishing.
 
 Next, waiting for the user to choose:
 1. Rideable Lime bikes and scooters. The user wants these as the way to travel in the game.
 2. The game itself. Nothing has been said about what the player does.
-3. Maybe a tiny credit next to the small always-on minimap. The credits above only show while the full map is open, but the small map on the game screen is drawn from the same map data, so it has no credit of its own.
 
 The tablet lag and the phone reloading are settled: the user said on 24 Dec 2026 that it is better now.
 

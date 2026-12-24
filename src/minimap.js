@@ -41,7 +41,9 @@ export const mapNames = (x0, z0, x1, z1) => { const o = [], f = a => { if (a.x >
 export const mapPlaces = PLACES;
 const TRAINS = [[-181, 50], [-859, -905], [-227, -896], [558, -600], [-1350, -330], [-119, -1130], [-117, -180]], SPRAY = [30.4, 2, '#d8327d', 'spray'];
 export function buildMinimap(metro) { const STN = M.stations.filter(s => !inCity(s[1], s[2])).map(s => [s[1], s[2], s[0]]), ALL = [...TRAINS, ...STN], PL = [...PLACES, ...STN.map(s => [s[2], s[0], s[1]]), ...M.places.filter(p => !inCity(p[1], p[2]))];
-  const el = document.createElement('canvas'); el.id = 'minimap'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Street map'); document.body.appendChild(el); const x = el.getContext('2d'), S = null; let n = 0, dpr = 1, key = '';
+  const el = document.createElement('canvas'); el.id = 'minimap'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Street map'); document.body.appendChild(el);
+  /* the credit that has to sit under the map data; the full list is on the full-screen map, which this opens */
+  const credit = document.createElement('div'); credit.id = 'mapcredit'; credit.textContent = '© OpenStreetMap contributors'; document.body.appendChild(credit); const x = el.getContext('2d'), S = null; let n = 0, dpr = 1, key = '';
   const size = () => { dpr = Math.min(devicePixelRatio || 1, 2.5); n = el.clientWidth; el.width = el.height = Math.round(n * dpr); key = ''; }; addEventListener('resize', size); size();
   const glyph = (t, r) => { x.fillStyle = '#fff'; if (t === 'train') { x.beginPath(); x.roundRect(-r * .42, -r * .55, r * .84, r * .88, r * .2); x.fill(); x.fillRect(-r * .4, r * .45, r * .22, r * .16); x.fillRect(r * .18, r * .45, r * .22, r * .16); x.fillStyle = '#1f6fd0'; x.fillRect(-r * .28, -r * .36, r * .56, r * .32); x.fillRect(-r * .27, r * .08, r * .14, r * .12); x.fillRect(r * .13, r * .08, r * .14, r * .12); } else { x.beginPath(); x.roundRect(-r * .3, -r * .18, r * .6, r * .8, r * .1); x.fill(); x.fillRect(-r * .16, -r * .5, r * .32, r * .24); x.fillRect(-r * .62, -r * .56, r * .24, r * .12); x.fillRect(-r * .62, -r * .32, r * .2, r * .1); } };
   return { el, update(P, rides) {
