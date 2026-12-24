@@ -16,6 +16,9 @@ import { buildPlaces, updatePlaces, nearest, shopPanel, savePanel, propPanel, tr
 import { mount, dismount, drive, riding, speedKmh } from './game/ride.js';
 import { buildPolice, updatePolice, charge, setBustHook, clearCops, copCount, copList, bustNow } from './game/police.js';
 import { PINS } from './minimap.js';
+import { buildCars, updateCars, nearestStealable, hintFor as carHint, steal, driveCar, exitCar, drivingCar, carSpeed, setHitHook, liveCars, stealing, trafficList } from './game/cars.js';
+import { nearestPerson, holdUp, tickMug, robHint } from './game/mug.js';
+import { PARKED } from './props.js';
 import { buildItems, updateItems, itemParts } from './game/items.js';
 import { buildTags, nearestWall, spray } from './game/tag.js';
 
@@ -53,7 +56,15 @@ function findTarget() {
   if (wall) return { kind: 'tag', verb: 'SPRAY', hint: 'SPRAY — this wall (' + wall.w.toFixed(1) + ' m' + (wall.painted ? ', already painted' : ', blank') + ')', wall };
   const n = nearest(P);
   const bike = bikeNear();
-  if (bike && (!n || Math.hypot(bike.x - P.x, bike.z - P.z) < n.dist)) return { kind: 'ride', verb: 'RIDE', hint: 'RIDE — ' + bikeName(bike), bike };
+  const car = nearestStealable(P);
+  const who = nearestPerson(world, P);
+  /* the closest of the three wins, then the nearest place if it beats them */
+  const cand = [];
+  if (bike) cand.push({ kind: 'ride', verb: 'RIDE', hint: 'RIDE — ' + bikeName(bike), bike, dist: Math.hypot(bike.x - P.x, bike.z - P.z) });
+  if (car) cand.push({ kind: 'car', verb: 'STEAL', hint: carHint(car), carTarget: car, dist: car.dist });
+  if (who) cand.push({ kind: 'person', verb: S.weapon ? 'ROB' : 'SHAKE', hint: robHint(), target: who, dist: who.dist });
+  cand.sort((a, b) => a.dist - b.dist);
+  if (cand.length && (!n || cand[0].dist < n.dist)) return cand[0];
   if (n) return Object.assign(n, { verb: n.kind === 'shop' || n.kind === 'paint' ? 'SHOP' : n.kind === 'save' ? 'SAVE' : n.kind === 'property' ? 'BUY' : 'RIDE' });
   const tram = nearTram(P);
   if (tram) return { kind: 'tram', place: tram, verb: 'RIDE', hint: 'CATCH A TRAM — ' + tram.name };
@@ -68,6 +79,8 @@ function bikeNear() {
 
 function act() {
   if (panelOpen()) { closePanel(); return; }
+  if (stealing()) return;
+  if (drivingCar()) { exitCar(P); setTarget(null); return; }
   if (riding()) { dismount(world, P); setTarget(null); return; }
   const t = target;
   if (!t) {
@@ -77,6 +90,8 @@ function act() {
   }
   if (t.kind === 'tag') { if (spray(world, t.wall)) { runFor = 0; } return; }
   if (t.kind === 'ride') { if (mount(world, t.bike, P)) setTarget(null); return; }
+  if (t.kind === 'car') { if (steal(world, t.carTarget, P)) setTarget(null); return; }
+  if (t.kind === 'person') { if (holdUp(world, t.target, P)) setTarget(null); return; }
   if (t.kind === 'shop' || t.kind === 'paint') return shopPanel(t.place);
   if (t.kind === 'save') return savePanel(t.place);
   if (t.kind === 'property') return propPanel(t.place);
@@ -91,6 +106,7 @@ function hurt(amount, why) {
   if (S.health <= 0) wasted(why);
 }
 function wasted(why) {
+  if (drivingCar()) exitCar(P);
   if (riding()) dismount(world, P);
   const home = PROPS.find(p => S.props.includes(p.id));
   const spot = home ? home.station : 'Flinders Street';
@@ -121,6 +137,8 @@ export function startGame(world_) {
     buildTags(world);
     buildPlaces(world);
     buildPolice(world.scene);
+    buildCars(world);
+    setHitHook((n, why) => { hurt(n, why); toast('Hit by ' + why + ' — ' + n + ' health gone.', 2200); });
     pinsFor(PINS);
     setBustHook(() => { if (riding()) dismount(world, P); });
     paint();
@@ -154,8 +172,11 @@ export function updateGame(dt, world_) {
       updatePlaces(P);
       return;
     }
-    if (riding()) drive(world, P, K || {}, dt);
+    if (drivingCar()) driveCar(world, P, K || {}, dt);
+    else if (riding()) drive(world, P, K || {}, dt);
     updateItems(P, dt, clock);
+    updateCars(P, dt);
+    tickMug(dt);
     updatePlaces(P);
     placeHeld(dt);
     rent(dt);
@@ -169,8 +190,8 @@ export function updateGame(dt, world_) {
     check -= dt;
     if (check <= 0) {
       check = .18;
-      const t = riding() ? { kind: 'off', verb: 'OFF', hint: 'RIDING — ' + Math.round(speedKmh()) + ' km/h · USE to get off' } : findTarget();
-      const sig = t ? t.kind + (t.place ? t.place.name : '') + (t.wall ? t.wall.id : '') + (t.bike ? t.bike.id : '') + (t.kind === 'off' ? Math.round(speedKmh() / 4) : '') : '';
+      const t = stealing() ? { kind: 'anim', verb: '…', hint: stealing() } : drivingCar() ? { kind: 'offc', verb: 'OUT', hint: 'DRIVING — ' + Math.round(carSpeed()) + ' km/h · USE to get out' } : riding() ? { kind: 'off', verb: 'OFF', hint: 'RIDING — ' + Math.round(speedKmh()) + ' km/h · USE to get off' } : findTarget();
+      const sig = t ? t.kind + (t.place ? t.place.name : '') + (t.wall ? t.wall.id : '') + (t.bike ? t.bike.id : '') + (t.kind === 'off' ? Math.round(speedKmh() / 4) : t.kind === 'offc' ? Math.round(carSpeed() / 4) : '') : '';
       const was = target ? target.kind + (target.place ? target.place.name : '') + (target.wall ? target.wall.id : '') : '';
       target = t;
       if (sig !== was) setTarget(t);
@@ -181,4 +202,4 @@ export function updateGame(dt, world_) {
 }
 
 /* handy from the browser console: window.melbourneGame */
-if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, get riding() { return riding(); }, get cops() { return copCount(); }, get copList() { return copList(); }, act, save: () => store(P), places: PLACES, charge, clearCops, bust: bustNow };
+if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, get riding() { return riding(); }, get cops() { return copCount(); }, get copList() { return copList(); }, act, save: () => store(P), places: PLACES, charge, clearCops, bust: bustNow, parked: PARKED, liveParked: liveCars(), get driving() { return drivingCar(); }, get inCar() { return drivingCar(); }, get stealing() { return stealing(); }, get traffic() { return trafficList(); } };
