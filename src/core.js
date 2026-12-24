@@ -46,7 +46,9 @@ export const phys = {
   key(i, j) { return i * 65536 + j; }, /* the wider network adds its own walls, floors and edges here */ more: null,
   put(o, x0, x1, z0, z1) { this.last = o; for (let i = Math.floor(x0 / 4); i <= Math.floor(x1 / 4); i++) for (let j = Math.floor(z0 / 4); j <= Math.floor(z1 / 4); j++) { const k = this.key(i, j); let a = this.cells.get(k); if (!a) this.cells.set(k, a = []); a.push(o); } },
   seg(ax, az, bx, bz, y0 = -9.5, y1 = 99, cam = true, u = 0) { this.put({ t: 0, ax, az, bx, bz, y0, y1, cam, u }, Math.min(ax, bx) - 1, Math.max(ax, bx) + 1, Math.min(az, bz) - 1, Math.max(az, bz) + 1); },
-  ring(r, y0, y1, cam, u) { for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; this.seg(a[0], a[1], b[0], b[1], y0, y1, cam, u); } },
+  /* returns its edges, so a parked car can take its own collider with it when it is driven off */
+  ring(r, y0, y1, cam, u) { const out = []; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; this.seg(a[0], a[1], b[0], b[1], y0, y1, cam, u); out.push(this.last); } return out; },
+  kill(edges) { if (edges) for (const e of edges) e.dead = 1; },
   post(x, z, rad, y0 = -9.5, y1 = 99, u = 0) { this.put({ t: 1, x, z, rad, y0, y1, u }, x - rad - 1, x + rad + 1, z - rad - 1, z + rad + 1); },
   ground(x, z, y) {
     let best = -1e9; const core = inCore(x, z), t = gth(x, z);
@@ -59,7 +61,7 @@ export const phys = {
     for (let it = 0; it < 4; it++) {
       let hit = false;
       for (const o of this.near(p.x, p.z)) {
-        if (p.u ? !o.u : o.u === 1) continue; if (o.y1 < y + .35 || o.y0 > y + 1.7) continue;
+        if (o.dead || (p.u ? !o.u : o.u === 1)) continue; if (o.y1 < y + .35 || o.y0 > y + 1.7) continue;
         let cx, cz, rr = r;
         if (o.t) { cx = o.x; cz = o.z; rr += o.rad; } else { const dx = o.bx - o.ax, dz = o.bz - o.az, l = dx * dx + dz * dz || 1e-9, t = clamp(((p.x - o.ax) * dx + (p.z - o.az) * dz) / l, 0, 1); cx = o.ax + dx * t; cz = o.az + dz * t; }
         const ex = p.x - cx, ez = p.z - cz, d = Math.hypot(ex, ez);
@@ -72,7 +74,7 @@ export const phys = {
   ray(x, z, dx, dz, y) {
     let best = 1; const L = Math.hypot(dx, dz), seen = new Set(), n = Math.ceil(L / 2) + 1;
     for (let s = 0; s <= n; s++) for (const o of this.near(x + dx * s / n, z + dz * s / n)) {
-      if (o.t || seen.has(o) || !o.cam || (this.u ? !o.u : o.u === 1)) continue; seen.add(o); if (o.y1 < y || o.y0 > y) continue;
+      if (o.dead || o.t || seen.has(o) || !o.cam || (this.u ? !o.u : o.u === 1)) continue; seen.add(o); if (o.y1 < y || o.y0 > y) continue;
       const ex = o.bx - o.ax, ez = o.bz - o.az, den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) continue;
       const qx = o.ax - x, qz = o.az - z, t = (qx * ez - qz * ex) / den, u = (qx * dz - qz * dx) / den;
       if (t > 0 && t < best && u >= -.01 && u <= 1.01) best = t;
@@ -195,8 +197,9 @@ export const frame = (bx, bz, ax, az) => { const L = Math.hypot(ax - bx, az - bz
 /* ---------- instancing helper ---------- */
 export class Inst {
   constructor(name, parts, chunked = true) { this.name = name; this.parts = parts; this.c = new Map(); this.chunked = chunked; } // parts:[{geo,mat,tint}]
-  add(x, y, z, rot = 0, sx = 1, sy = 1, sz = 1, color = '#ffffff', color2) { const k = this.chunked ? chunk(x, z) + (y > 15 ? '|t' : '') : '0'; let a = this.c.get(k); if (!a) this.c.set(k, a = []); a.push([x, y, z, rot, sx, sy, sz, color, color2]); }
-  build(scene, cast = true) { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0); let n = 0; for (const [k, a] of this.c) for (const p of this.parts) { const im = new THREE.InstancedMesh(p.geo, p.mat, a.length); im.name = this.name + ':' + k; a.forEach((s, i) => { m.compose(new THREE.Vector3(s[0], s[1], s[2]), q.setFromAxisAngle(Y, s[3]), new THREE.Vector3(s[4], s[5], s[6])); im.setMatrixAt(i, m); const c = p.tint === 2 ? s[8] || s[7] : p.tint ? s[7] : '#ffffff'; const cl = col(c); im.setColorAt(i, new THREE.Color(cl.r, cl.g, cl.b)); }); im.castShadow = cast && p.cast !== false; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); n += a.length; } return n; }
+  /* returns the row, so a caller can find and move or hide that one copy later (see rowsOf) */
+  add(x, y, z, rot = 0, sx = 1, sy = 1, sz = 1, color = '#ffffff', color2) { const k = this.chunked ? chunk(x, z) + (y > 15 ? '|t' : '') : '0'; let a = this.c.get(k); if (!a) this.c.set(k, a = []); const row = [x, y, z, rot, sx, sy, sz, color, color2]; a.push(row); return row; }
+  build(scene, cast = true) { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0); let n = 0; for (const [k, a] of this.c) for (const p of this.parts) { const im = new THREE.InstancedMesh(p.geo, p.mat, a.length); im.name = this.name + ':' + k; a.forEach((s, i) => { s.im = im; s.at = i; (s.ims || (s.ims = [])).push([im, i]); m.compose(new THREE.Vector3(s[0], s[1], s[2]), q.setFromAxisAngle(Y, s[3]), new THREE.Vector3(s[4], s[5], s[6])); im.setMatrixAt(i, m); const c = p.tint === 2 ? s[8] || s[7] : p.tint ? s[7] : '#ffffff'; const cl = col(c); im.setColorAt(i, new THREE.Color(cl.r, cl.g, cl.b)); }); im.castShadow = cast && p.cast !== false; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); n += a.length; } return n; }
 }
 /* turn a batch-drawing callback into one reusable geometry */
 export function geoOf(fn, mat = 'plain') { const b = new Batch('t'); b.chunked = false; b.keep = true; fn(b); const B = b.m.get(mat); if (!B) throw new Error('no geometry for ' + mat); return B.geo(); }

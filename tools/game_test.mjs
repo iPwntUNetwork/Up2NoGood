@@ -62,6 +62,8 @@ const world = {
   graffiti: { surfaces: new Map([['W-test', wall]]), apply(id, img) { applied.push([id, img && img.width]); wall.visible = true; return wall; }, clear() { } },
   go(a, b) { went.push([a, b]); return true; }, quality: {},
   rides: null,
+  vehicles: { paths: [{ L: 420, at(d) { return [31, -100 + Math.max(0, Math.min(420, d))]; } }], collide() { }, trains: [] },
+  people: { list: [] },
 };
 const use = () => document.getElementById('u2act').dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
 const frames = n => { for (let i = 0; i < n; i++) G.updateGame(.016, world); };
@@ -181,6 +183,79 @@ T('being caught costs cash and clears the heat', () => {
   if (st.state.cash >= before) throw Error('no cash taken');
   if (st.cops !== 0) throw Error('officers still about');
 });
+/* ---------- cars ---------- */
+T('traffic is driving around', () => {
+  const list = win.melbourneGame.traffic;
+  if (!list.length) throw Error('no traffic');
+  const z0 = list[0].z;
+  for (let i = 0; i < 30; i++) G.updateGame(.05, world);
+  if (Math.abs(list[0].z - z0) < .5) throw Error('the car did not move');
+});
+T('a moving car can be stolen, driver and all', () => {
+  win.melbourneGame.state.wanted = 0;
+  const c = win.melbourneGame.traffic[0];
+  P.x = c.x; P.z = c.z; P.y = c.y || 0; frames(6);
+  const p = document.getElementById('u2prompt');
+  if (!/STEAL/.test(p.textContent)) throw Error('prompt: ' + p.textContent);
+  use();
+  if (!win.melbourneGame.stealing) throw Error('no pulling-the-driver-out animation');
+  for (let i = 0; i < 40; i++) G.updateGame(.05, world);
+  if (!win.melbourneGame.driving) throw Error('not in the car after the animation');
+  if (!win.melbourneGame.state.wanted) throw Error('carjacking in the open should be noticed');
+});
+T('a stolen car drives', () => {
+  const x0 = P.x, z0 = P.z, yaw0 = P.yaw;
+  world.keys.u = 1; frames(120); world.keys.u = 0;
+  if (Math.hypot(P.x - x0, P.z - z0) < 2) throw Error('the car did not move: ' + Math.hypot(P.x - x0, P.z - z0).toFixed(2));
+  /* and the camera faces where the car is going, not sideways */
+  let e = P.yaw - Math.PI / 2 - Math.atan2(P.z - z0, P.x - x0); e = Math.atan2(Math.sin(e), Math.cos(e));
+  if (Math.abs(e) > .35) throw Error('facing ' + P.yaw.toFixed(2) + ' but moving ' + Math.atan2(P.z - z0, P.x - x0).toFixed(2) + ' (error ' + e.toFixed(2) + ')');
+  if (Math.abs(P.yaw - yaw0) > 3) throw Error('yaw jumped');
+  const p = document.getElementById('u2prompt');
+  if (!/DRIVING/.test(p.textContent)) throw Error('prompt: ' + p.textContent);
+});
+T('you can get out and leave it there', () => {
+  use(); frames(4);
+  if (win.melbourneGame.driving) throw Error('still driving');
+  if (!win.melbourneGame.liveParked.length) throw Error('the car was not left on the street');
+});
+T('a parked car can be broken into', () => {
+  let blanked = 0;
+  const row = [-240, 0, 62, 0, 1, 1, 1, '#fff', null];
+  row.ims = [[{ setMatrixAt() { blanked++; }, instanceMatrix: {} }, 0]];      // what Inst.build attaches
+  win.melbourneGame.parked.push({ x: -240, z: 62, y: 0, rot: 0, van: false, colour: '#c9d0d3', edges: [], row });
+  win.melbourneGame.state.wanted = 0;
+  P.x = -238; P.z = 63; P.y = 0; frames(8);
+  const p = document.getElementById('u2prompt');
+  if (!/STEAL/.test(p.textContent)) throw Error('prompt: ' + p.textContent);
+  use();
+  for (let i = 0; i < 30; i++) G.updateGame(.05, world);
+  if (!win.melbourneGame.driving) throw Error('not in the parked car');
+  if (!blanked) throw Error('the car left behind on the kerb was not cleared');
+  use(); frames(3);
+});
+
+/* ---------- people ---------- */
+T('you can rob somebody', () => {
+  const st = win.melbourneGame;
+  if (st.driving) { use(); frames(20); }
+  P.x = -120; P.z = 70; P.y = 0; frames(20);
+  world.people.list.push({ x: P.x + 1.2, z: P.z, y: 0, vis: 1, v: 1.2, still: 0 });
+  st.state.weapon = 'bat'; st.state.cash = 100;
+  frames(8);
+  const p = document.getElementById('u2prompt');
+  if (!/ROB/.test(p.textContent)) throw Error('prompt: ' + p.textContent);
+  use();
+  if (st.state.cash <= 100) throw Error('no money taken');
+  const who = world.people.list[0];
+  if (!(who.v > 1.2)) throw Error('they did not run');
+});
+T('the same person has nothing left', () => {
+  const st = win.melbourneGame, before = st.state.cash;
+  frames(8); use();
+  if (st.state.cash !== before) throw Error('robbed the same person twice');
+});
+
 T('patrols walk the beat with no wanted level', () => {
   const st = win.melbourneGame;
   st.state.wanted = 0; st.clearCops();
