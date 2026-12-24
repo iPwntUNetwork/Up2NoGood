@@ -50,7 +50,19 @@ Next, waiting for the user to choose:
 1. Rideable Lime bikes and scooters. The user wants these as the way to travel in the game.
 2. The game itself. Nothing has been said about what the player does.
 
-The tablet lag and the phone reloading are settled: the user said on 24 Dec 2026 that it is better now.
+The tablet lag is **not** settled. The user said on 24 Dec 2026 that it was better, then on the same day that it is "very slow and laggy" again on an **Android tablet in Chrome**, worst everywhere, about the same, and that "frames flash here and there". `?min` made it only a bit better.
+
+What was done about it on 24 Dec 2026 (`src/main.js` unless said otherwise):
+- **The flash was a real bug.** The picture size (`R.setPixelRatio`) was changed *after* `R.render` in the same frame. Resizing the canvas throws the finished frame away, so the screen showed the page background until the next frame: a light blue flash, once a second while the scaler was busy. The wanted size now lives in `wantPr`, is applied at the **top** of `frame()` before drawing, and only when it moves by more than 6%, so it stops churning. `size()` re-applies it. **Never call `setPixelRatio` after `render`.**
+- `wantPr` floor on LITE 0.5 to 0.42, so it can drop further before giving up.
+- New one-way rung `trim()` (flag `cut`): after 4 s of play and 3 seconds running under 36 fps on LITE, fog far is capped at 270 m, the camera far at 290 m, city blocks are culled at 240 m instead of 300, and the build budgets drop to 1.5 ms. Nothing is recompiled or re-uploaded, so switching costs nothing. LITE only, never MIN.
+- Per-frame building budgets cut on LITE: metro tiles 4 to 3 ms, city blocks 3 to 2 ms. They were spending 7 ms of a 16 ms frame while walking.
+- Occlusion ray fan refreshed every 5 m on LITE instead of 2.5 m (about 240 raycasts each refresh).
+- Small map repaints at most every 150 ms on LITE and only after moving a quarter of a metre or turning 1 degree. It was 12 times a second, on any 1 cm change.
+- Shadow re-bake on LITE: map 1024 to 768, and re-baked every 31 m instead of 22.
+- **`?stats`** shows one line at the top: fps, milliseconds before and during drawing, draw calls, triangles, picture size, tier, blocks drawn. It is the way to get numbers off a real device, since this sandbox has no browser.
+
+Still to find out: the `?stats` numbers from the tablet, and whether the flashes have stopped. With those, tune `trim()` (its thresholds are in one place) or go further.
 
 ## Writing the game
 Code goes in `src/game.js`; split bigger parts into new files and import them there.
