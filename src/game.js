@@ -13,7 +13,7 @@
 import { THREE } from './core.js';
 import { S, load, store, money, buildHud, paint, setActions, toast, closePanel, panelOpen, blink } from './game/state.js';
 import { buildPlaces, updatePlaces, nearby, nearest, shopPanel, savePanel, propPanel, trainPanel, tramPanel, nearTram, pinsFor, PROPS, PLACES } from './game/places.js';
-import { mount, dismount, drive, riding, speedKmh } from './game/ride.js';
+import { mount, dismount, drive, riding, rideInfo, speedKmh } from './game/ride.js';
 import { buildPolice, updatePolice, charge, setBustHook, clearCops, copCount, copList, bustNow } from './game/police.js';
 import { PINS } from './minimap.js';
 import { buildCars, updateCars, nearestStealable, hintFor as carHint, steal, driveCar, exitCar, drivingCar, carSpeed, setHitHook, liveCars, stealing, trafficList } from './game/cars.js';
@@ -26,6 +26,7 @@ import { buildTags, nearestWall, spray } from './game/tag.js';
 
 let ready = false, w = null, P = null, K = null, world = null;
 let target = null, clock = 0, check = 0, runFor = 0, rentAt = 0, lastY = 1e9, failed = false, lastSig = '';
+let stuckFor = 0, wasX = 0, wasZ = 0;
 let held = null, swingT = 1e9, avatar = null;
 
 /* ---------- a weapon in your hand ---------- */
@@ -112,10 +113,15 @@ function act() {
   a.run();
 }
 
+/* a signature per action list, so the buttons are only rebuilt when something has really changed */
+const actionSig = list => list.map(a => a.id + (a.id === 'off' ? Math.round(speedKmh() / 4) : a.id === 'out' ? Math.round(carSpeed() / 4) : '')).join('|');
+
 /* re-read the surroundings straight away, e.g. after getting on a bike */
 function refreshActions() {
-  target = findTarget();
-  setActions(findActions());
+  const list = findActions();
+  target = list[0] || null;
+  lastSig = actionSig(list);
+  setActions(list);
 }
 
 /* ---------- health, rent, getting wasted ---------- */
@@ -200,7 +206,11 @@ export function updateGame(dt, world_) {
     else if (riding()) drive(world, P, K || {}, dt);
     updateItems(P, dt, clock);
     updateCars(P, dt);
-    if (avatar) avatar.update(dt, P, drivingCar() ? 'car' : riding() ? 'ride' : Math.hypot(P.vx || 0, P.vz || 0) > .35 ? 'walk' : 'idle');
+    if (avatar) {
+      const r = riding() ? rideInfo() : null;
+      avatar.update(dt, P, drivingCar() ? 'car' : r ? 'ride' : Math.hypot(P.vx || 0, P.vz || 0) > .35 ? 'walk' : 'idle',
+        r ? { spec: r.spec, lean: r.lean || 0 } : null);
+    }
     tickMug(dt);
     updatePlaces(P);
     placeHeld(dt);
@@ -213,11 +223,24 @@ export function updateGame(dt, world_) {
     lastY = P.y;
     /* running for ages tires you out; food puts it back */
     if (P.run > .82) { runFor += dt; if (runFor > 2.5) hurt(dt * .9, 'exhaustion'); } else runFor = Math.max(0, runFor - dt * 2);
+    /* a lift out of anywhere you should not be: a body standing still inside a building shell for a
+       few seconds gets put back on the nearest bit of street it can legitimately stand on */
+    if (Math.hypot(P.x - wasX, P.z - wasZ) < .02 && !P.u) stuckFor += dt; else stuckFor = 0;
+    wasX = P.x; wasZ = P.z;
+    if (stuckFor > 4) {
+      stuckFor = 0;
+      try {
+        if (world.metro && world.metro.inBuilding && world.metro.inBuilding(P.x, P.z)) {
+          const q = world.metro.spot && world.metro.spot(P.x, P.z);
+          if (q) { P.x = q[0]; P.z = q[1]; P.y = q[2]; P.yaw = q[3]; P.vx = P.vz = 0; lastY = 1e9; toast('You were shut in — back out on the street.', 2600); }
+        }
+      } catch (e) { }
+    }
     check -= dt;
     if (check <= 0) {
       check = .18;
       const list = findActions();
-      const sig = list.map(a => a.id + (a.id === 'off' ? Math.round(speedKmh() / 4) : a.id === 'out' ? Math.round(carSpeed() / 4) : '')).join('|');
+      const sig = actionSig(list);
       target = list[0] || null;
       if (sig !== lastSig) { lastSig = sig; setActions(list); }
     }

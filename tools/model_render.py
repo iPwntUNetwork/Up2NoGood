@@ -106,6 +106,17 @@ def person():
     sheet(views, '/tmp/person.png')
 
 
+def ride():
+    """the player on the bike, from the side and the back, plus a leaning frame"""
+    W, H = 620, 560
+    out = []
+    for fn in ['/tmp/ride_bike.json', '/tmp/ride_scooter.json', '/tmp/ride_lean.json']:
+        V, C = load(fn)
+        out += [shot(V, C, 0, (0, .95, 0), 3.6, 34, W, H),
+                shot(V, C, 235, (0, .95, 0), 3.6, 34, W, H)]
+    sheet(out, '/tmp/ride.png')
+
+
 if __name__ == '__main__':
     which = sys.argv[1:] or ['avatar', 'car', 'person']
     for w in which:

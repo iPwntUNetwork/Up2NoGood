@@ -381,6 +381,33 @@ T('getting off is its own button', () => {
   if (st.riding) throw Error('still riding after the button');
 });
 
+T('the body stays on the bike instead of vanishing', () => {
+  const st = win.melbourneGame;
+  if (st.riding) { use(); frames(10); }
+  P.x = 31.3; P.z = -86; P.y = 0; bike.x = 31.3; bike.z = -84; bike.state = 'parked'; frames(40);
+  if (!labels().includes('RIDE')) throw Error('no RIDE button, only: ' + labels().join(','));
+  tap('RIDE'); frames(20);
+  if (!st.riding) throw Error('did not get on');
+  if (!st.avatar) throw Error('no avatar object');
+  if (!st.avatar.root.visible) throw Error('the character disappeared when you got on the bike');
+  const lift = st.avatar.root.position.y - P.y;
+  if (lift < .1 || lift > .35) throw Error('the rider sits ' + lift.toFixed(2) + ' m over the road, not on the saddle');
+  use(); frames(10);
+  if (st.riding) throw Error('still on the bike');
+  if (!st.avatar.root.visible) throw Error('the character disappeared when you got off');
+});
+
+T('a body stuck inside a building gets let out', () => {
+  const st = win.melbourneGame;
+  if (st.riding) { use(); frames(10); }
+  world.metro.inBuilding = () => true;              // pretend we are in the Flinders Lane shell
+  P.x = 18.4; P.z = -25.8; P.y = 0; P.vx = P.vz = 0;
+  frames(320);                                      // about five seconds standing still
+  const moved = Math.hypot(P.x - 18.4, P.z + 25.8);
+  delete world.metro.inBuilding;
+  if (moved < 2) throw Error('still shut inside: moved ' + moved.toFixed(2) + ' m');
+});
+
 /* ---------- the crowd's clothes tables must cover every look ---------- */
 T('every crowd look has clothes', () => {
   const src = fs.readFileSync(new URL('../src/people.js', import.meta.url), 'utf8');

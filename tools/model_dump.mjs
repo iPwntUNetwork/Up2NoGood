@@ -94,6 +94,30 @@ function trisOfFig(f, list) {
   console.log('avatar', tris.length);
 }
 
+/* ---------- the player on a Lime bike, and on a scooter ---------- */
+for (const [fn, type, yaw, lean] of [['/tmp/ride_bike.json', 'bike', Math.PI / 2, 0], ['/tmp/ride_lean.json', 'bike', Math.PI / 2, .45], ['/tmp/ride_scooter.json', 'scooter', Math.PI / 2, 0]]) {
+  const scene = new THREE.Scene();
+  const A = M.buildAvatar(scene);
+  const spec = M.SPEC[type];
+  A.update(.016, { x: 0, y: 0, z: 0, yaw, vx: 0, vz: 0 }, 'ride', { spec, lean });
+  /* the bike itself, placed exactly as ride.js places it */
+  const bike = new THREE.Mesh(M.geoFor(type), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  bike.position.set(0, .13, 0);
+  bike.rotation.order = 'YXZ'; bike.rotation.set(lean, -(yaw - Math.PI / 2), 0);
+  scene.add(bike);
+  scene.updateMatrixWorld(true);
+  const tris = trisOfObject(scene, []);
+  const box = { x: [1e9, -1e9], y: [1e9, -1e9], z: [1e9, -1e9] };
+  for (const t of tris) for (const p of t.slice(0, 3)) for (let k = 0; k < 3; k++) {
+    const ax = 'xyz'[k];
+    box[ax][0] = Math.min(box[ax][0], p[k]); box[ax][1] = Math.max(box[ax][1], p[k]);
+  }
+  fs.writeFileSync(fn, JSON.stringify(tris));
+  console.log(fn, tris.length, 'top', box.y[1].toFixed(2), 'low', box.y[0].toFixed(2));
+  /* the rider must actually be on the bike, not floating above it or buried in it */
+  if (box.y[0] < -.02 || box.y[1] < 1.2 || box.y[1] > 2.1) { console.error('RIDE FAIL ' + type + ': body spans y ' + box.y[0].toFixed(2) + '..' + box.y[1].toFixed(2)); process.exitCode = 1; }
+}
+
 /* ---------- traffic cars ---------- */
 {
   for (const [fn, colour, kind] of [['/tmp/car_sedan.json', '#c9d0d3', 'sedan'], ['/tmp/car_van.json', '#3f5d7a', 'van'], ['/tmp/car_hatch.json', '#b8423a', 'hatch']]) {

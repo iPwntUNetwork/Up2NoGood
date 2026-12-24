@@ -40,6 +40,9 @@ const SCOOT = hi => ({
 const geo = parts => { const P = [], N = [], C = [], I = []; for (const [m, dx, dy] of parts) { const o = P.length / 3; for (let i = 0; i < m.n; i++) { P.push(m.p[i * 3] + dx, m.p[i * 3 + 1] + dy, m.p[i * 3 + 2]); N.push(m.q[i * 3], m.q[i * 3 + 1], m.q[i * 3 + 2]); C.push(m.c[i * 3], m.c[i * 3 + 1], m.c[i * 3 + 2]); } for (const i of m.i) I.push(o + i); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeBoundingSphere(); return g; };
 const whole = m => geo([[m.body, 0, 0], [m.stand, 0, 0], [m.steer, 0, 0], [m.wheel, ...m.axles[0]], [m.wheel, ...m.axles[1]]]);
 /* ---------- all of them ---------- */
+/* one bike or scooter as a plain geometry, for the offline model renders */
+export const geoFor = (type, hi = 1) => whole(type === 'scooter' ? SCOOT(hi) : BIKE(hi));
+
 export function initRides(scene) {
   const T = ['bike', 'scooter'], MD = { bike: [BIKE(1), BIKE(0)], scooter: [SCOOT(1), SCOOT(0)] }, M = stdMat({ vertexColors: true, roughness: .55, metalness: .05, side: THREE.DoubleSide });
   const list = [], D = arr(H.rides), S = 60, G = new Map(), gk = (x, z) => Math.floor(x / S) + ',' + Math.floor(z / S), put = r => { const k = gk(r.x, r.z); r.cell = k; const a = G.get(k); a ? a.push(r) : G.set(k, [r]); }, cut = r => { const a = G.get(r.cell); if (a) a.splice(a.indexOf(r), 1); r.cell = null; };

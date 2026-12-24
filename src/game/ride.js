@@ -28,7 +28,8 @@ export function mount(world, rec, P) {
   try { h = world.rides.take(rec.id); } catch (e) { console.error(e); }
   if (!h) { toast('That one is stuck. Try another.', 1800); return false; }
   R = h;
-  st = { x: rec.x, z: rec.z, y: groundAt(rec.x, rec.z, rec.y || th(rec.x, rec.z)), yaw: rec.heading + Math.PI / 2, v: 0, steer: 0, dist: 0, type: rec.type, name: (world.rides.spec[rec.type] || {}).name || 'bike' };
+  const spec = world.rides.spec[rec.type] || {};
+  st = { x: rec.x, z: rec.z, y: groundAt(rec.x, rec.z, rec.y || th(rec.x, rec.z)), yaw: rec.heading + Math.PI / 2, v: 0, steer: 0, lean: 0, dist: 0, type: rec.type, spec, name: spec.name || 'bike' };
   if (P) { P.x = st.x; P.z = st.z; P.y = st.y; P.yaw = st.yaw; P.vx = P.vz = 0; P.u = 0; }
   toast(st.name + ' — forward to go, left and right to steer, the button to get off.', 3200);
   return true;
@@ -83,6 +84,7 @@ export function drive(world, P, K, dt) {
   P.run = 0; P.vx = Math.sin(st.yaw) * st.v; P.vz = -Math.cos(st.yaw) * st.v;
   /* lean into the turn, turn the bars */
   const lean = -st.steer * Math.min(1, Math.abs(st.v) / 3) * .9;
+  st.lean = lean;                                   // the rider leans with the bike
   try { R.set(st.x, st.y + KH, st.z, st.yaw - Math.PI / 2, { steer: st.steer, lean, travelled: st.dist }); } catch (e) { console.error(e); }
   /* running out of battery puts you on foot */
   const r = R.ride;
