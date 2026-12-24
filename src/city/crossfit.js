@@ -36,5 +36,13 @@ export function fitCross(group, cull) {
     u(-1356, -451, E, 8, 4, 'ticket', 'V/Line tickets', '#5b2f7a', '#ffffff', { back: 0 });
     for (const [x, z, a] of [[-1343, -396, W], [-1344, -350, W], [-1342, -310, W], [-1343, -430, W]]) totem(F, x, G(x, z), z, a); for (const z of [-400, -390, -384, -354, -346, -309, -302, -296]) { const x = -1338; F.at(x, G(x, z), z, W).bench(0, 0); F.bench(0, -.8, N); } for (const z of [-393, -343, -306]) F.at(-1337.4, G(-1337.4, z), z, 0).bin(); for (const [x, z] of [[-1338, -379], [-1337, -330], [-1338, -291]]) F.at(x, G(x, z), z, 0).help();
     [['lock', -434], ['lock', -432.4], ['lock', -430.8], ['atm', -429.6], ['vend1', -428.6], ['vend2', -427.6]].forEach(([k, z]) => F.at(-1331, G(-1331, z), z, W).mach(k, 0, 0, k === 'lock' ? 1.5 : .95, 1.95, .6)); { const z = -431, x = -1330.2; F.at(x, G(x, z), z, E).frame('map', -2.4, .7, 2, 2); F.frame('ad1', 0, .7, 2, 2); F.frame('ad2', 2.4, .7, 2, 2); }
+    /* the Spencer Street frontage: shopfronts that face the street itself, with Hungry Jack's and the coach terminal at the Bourke Street end, beside the stairs up to the bridge */
+    const FX = -1326.2, face = (z, w, d, t, n, bg, fg, o) => unit(F, FX, G(FX, z) + .03, z, E, w, d, t, n, bg, fg, { in: 1, ...o });
+    face(-438.6, 8.4, 4.4, 'food', "Hungry Jack's", '#b8242c', '#ffd84a');
+    F.at(FX, G(FX, -438.6) + .03, -438.6, E).sign("Hungry Jack's", 0, 3.36, .14, 6.2, '#b8242c', '#ffd84a', { drop: .3 });
+    face(-445.8, 6.4, 4, 'ticket', 'Coach Terminal', '#0b3d6e', '#ffffff');
+    face(-411, 8, 4, 'news', 'Spencer St Lotto', '#8a1f2c', '#ffe9b8');
+    face(-399, 8, 4, 'chem', 'Pharmacy', '#1f6b4a', '#ffffff');
+    post(F, -1333.2, G(-1333.2, -420.6), -420.6, 0, 'Bourke Street Bridge', DK, YEL, 4.4);
     [[-1337.6, -413.6, E], [-1337.8, -371, E], [-1337.6, -338.6, E], [-1348.6, -414.6, W], [-1348.4, -406, W], [-1346, -395.4, E], [-1347, -349, E], [-1344.6, -309.6, E], [-1339, -286, E], [-1341, -236, N]].forEach(([x, z, r], i) => F.at(x, G(x, z), z, 0).man(0, 0, r, i + 5)); add(F, -1340, -340, 115, 8); }
 }
