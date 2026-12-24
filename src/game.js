@@ -11,8 +11,8 @@
    This file joins them up: one button does whatever is nearest. */
 
 import { THREE } from './core.js';
-import { S, load, store, money, buildHud, paint, setTarget, toast, closePanel, panelOpen, blink } from './game/state.js';
-import { buildPlaces, updatePlaces, nearest, shopPanel, savePanel, propPanel, trainPanel, tramPanel, nearTram, pinsFor, PROPS, PLACES } from './game/places.js';
+import { S, load, store, money, buildHud, paint, setActions, toast, closePanel, panelOpen, blink } from './game/state.js';
+import { buildPlaces, updatePlaces, nearby, nearest, shopPanel, savePanel, propPanel, trainPanel, tramPanel, nearTram, pinsFor, PROPS, PLACES } from './game/places.js';
 import { mount, dismount, drive, riding, speedKmh } from './game/ride.js';
 import { buildPolice, updatePolice, charge, setBustHook, clearCops, copCount, copList, bustNow } from './game/police.js';
 import { PINS } from './minimap.js';
@@ -25,7 +25,7 @@ import { buildItems, updateItems, itemParts } from './game/items.js';
 import { buildTags, nearestWall, spray } from './game/tag.js';
 
 let ready = false, w = null, P = null, K = null, world = null;
-let target = null, clock = 0, check = 0, runFor = 0, rentAt = 0, lastY = 1e9, failed = false;
+let target = null, clock = 0, check = 0, runFor = 0, rentAt = 0, lastY = 1e9, failed = false, lastSig = '';
 let held = null, swingT = 1e9, avatar = null;
 
 /* ---------- a weapon in your hand ---------- */
@@ -53,25 +53,42 @@ function placeHeld(dt) {
   held.rotation.set(k * 2.6, -P.yaw, .5 - k * 1.4);
 }
 
-/* ---------- one button, whatever is nearest ---------- */
-function findTarget() {
+/* ---------- what you can do here ----------
+   Every action gets its own button. The nearest is the big one at the bottom; anything else in
+   reach stacks above it, so a blank wall and somebody's back are two different taps instead of
+   one button guessing which you meant. */
+const PLACE_VERB = { shop: 'SHOP', paint: 'PAINT', save: 'SAVE', property: 'BUY', station: 'TRAIN' };
+
+function findActions() {
+  if (stealing()) return [{ id: 'anim', verb: '…', hint: stealing(), dist: 0, run() { } }];
+  if (drivingCar()) return [{ id: 'out', verb: 'GET OUT', hint: 'DRIVING — ' + Math.round(carSpeed()) + ' km/h · tap to get out', dist: 0,
+    run() { exitCar(P); refreshActions(); } }];
+  if (riding()) return [{ id: 'off', verb: 'GET OFF', hint: 'RIDING — ' + Math.round(speedKmh()) + ' km/h · tap to get off', dist: 0,
+    run() { dismount(world, P); refreshActions(); } }];
+
+  const out = [];
   const wall = nearestWall(P);
-  if (wall) return { kind: 'tag', verb: 'SPRAY', hint: 'SPRAY — this wall (' + wall.w.toFixed(1) + ' m' + (wall.painted ? ', already painted' : ', blank') + ')', wall };
-  const n = nearest(P);
+  if (wall) out.push({ id: 'spray:' + wall.id, verb: 'SPRAY', hint: 'SPRAY — this wall (' + wall.w.toFixed(1) + ' m' + (wall.painted ? ', already painted' : ', blank') + ')',
+    dist: wall.d || 0, run() { if (spray(world, wall)) { runFor = 0; refreshActions(); } } });
   const bike = bikeNear();
+  if (bike) out.push({ id: 'ride:' + bike.id, verb: 'RIDE', hint: 'RIDE — ' + bikeName(bike),
+    dist: Math.hypot(bike.x - P.x, bike.z - P.z), run() { if (mount(world, bike, P)) refreshActions(); } });
   const car = nearestStealable(P);
+  if (car) out.push({ id: 'steal', verb: 'STEAL', hint: carHint(car), dist: car.dist,
+    run() { if (steal(world, car, P)) refreshActions(); } });
   const who = nearestPerson(world, P);
-  /* the closest of the three wins, then the nearest place if it beats them */
-  const cand = [];
-  if (bike) cand.push({ kind: 'ride', verb: 'RIDE', hint: 'RIDE — ' + bikeName(bike), bike, dist: Math.hypot(bike.x - P.x, bike.z - P.z) });
-  if (car) cand.push({ kind: 'car', verb: 'STEAL', hint: carHint(car), carTarget: car, dist: car.dist });
-  if (who) cand.push({ kind: 'person', verb: S.weapon ? 'ROB' : 'SHAKE', hint: robHint(), target: who, dist: who.dist });
-  cand.sort((a, b) => a.dist - b.dist);
-  if (cand.length && (!n || cand[0].dist < n.dist)) return cand[0];
-  if (n) return Object.assign(n, { verb: n.kind === 'shop' || n.kind === 'paint' ? 'SHOP' : n.kind === 'save' ? 'SAVE' : n.kind === 'property' ? 'BUY' : 'RIDE' });
+  if (who) out.push({ id: 'rob', verb: S.weapon ? 'ROB' : 'SHAKE', hint: robHint(), dist: who.dist,
+    run() { if (holdUp(world, who, P)) refreshActions(); } });
+  for (const n of nearby(P)) out.push({ id: 'at:' + n.kind + ':' + (n.place.name || '') + ':' + Math.round(n.place.x), verb: PLACE_VERB[n.kind] || 'USE', hint: n.hint, dist: n.dist,
+    run() { if (n.kind === 'shop' || n.kind === 'paint') shopPanel(n.place); else if (n.kind === 'save') savePanel(n.place); else if (n.kind === 'property') propPanel(n.place); else if (n.kind === 'station') trainPanel(n.place.name); } });
   const tram = nearTram(P);
-  if (tram) return { kind: 'tram', place: tram, verb: 'RIDE', hint: 'CATCH A TRAM — ' + tram.name };
-  return null;
+  if (tram) out.push({ id: 'tram:' + tram.name, verb: 'TRAM', hint: 'CATCH A TRAM — ' + tram.name,
+    dist: Math.hypot(tram.x - P.x, tram.z - P.z), run() { tramPanel(tram.name); } });
+  /* swinging a weapon is always possible, so it is always a button — it just sinks to the bottom */
+  if (S.weapon) out.push({ id: 'attack', verb: 'ATTACK', hint: 'ATTACK — swing the ' + S.weapon, dist: 60,
+    run() { if (swing()) refreshActions(); } });
+  out.sort((a, b) => a.dist - b.dist);
+  return out.slice(0, 5);
 }
 
 const bikeName = b => ((world.rides && world.rides.spec && world.rides.spec[b.type]) || {}).name || 'Lime';
@@ -80,26 +97,25 @@ function bikeNear() {
   try { return world.rides.nearest(P.x, P.z, 3.4); } catch (e) { return null; }
 }
 
+const findTarget = () => findActions()[0] || null;
+
+/* the big button: whatever is nearest, or a swing if there is nothing at all */
 function act() {
   if (panelOpen()) { closePanel(); return; }
   if (stealing()) return;
-  if (drivingCar()) { exitCar(P); setTarget(null); return; }
-  if (riding()) { dismount(world, P); setTarget(null); return; }
-  const t = target;
-  if (!t) {
+  const a = findActions()[0];
+  if (!a) {
     if (swing()) return;
     toast('Nothing here. Walls to paint, shops for paint, trains to the suburbs.', 2200);
     return;
   }
-  if (t.kind === 'tag') { if (spray(world, t.wall)) { runFor = 0; } return; }
-  if (t.kind === 'ride') { if (mount(world, t.bike, P)) setTarget(null); return; }
-  if (t.kind === 'car') { if (steal(world, t.carTarget, P)) setTarget(null); return; }
-  if (t.kind === 'person') { if (holdUp(world, t.target, P)) setTarget(null); return; }
-  if (t.kind === 'shop' || t.kind === 'paint') return shopPanel(t.place);
-  if (t.kind === 'save') return savePanel(t.place);
-  if (t.kind === 'property') return propPanel(t.place);
-  if (t.kind === 'station') return trainPanel(t.place.name);
-  if (t.kind === 'tram') return tramPanel(t.place.name);
+  a.run();
+}
+
+/* re-read the surroundings straight away, e.g. after getting on a bike */
+function refreshActions() {
+  target = findTarget();
+  setActions(findActions());
 }
 
 /* ---------- health, rent, getting wasted ---------- */
@@ -160,7 +176,8 @@ export function startGame(world_) {
     const k = (e.key || '').toLowerCase();
     if (k === 'escape') { if (panelOpen()) { closePanel(); e.preventDefault(); } return; }
     if (panelOpen()) return;
-    if (k === 'e' || k === 'f' || k === 'enter') { e.preventDefault(); act(); }
+    if (k === 'e' || k === 'f' || k === 'enter') { e.preventDefault(); act(); return; }
+    if (/^[1-9]$/.test(k)) { const a = findActions()[+k - 1]; if (a) { e.preventDefault(); a.run(); } }
   });
   /* a weapon in hand for the rest of the session, once bought or found */
   rentAt = 0;
@@ -199,11 +216,10 @@ export function updateGame(dt, world_) {
     check -= dt;
     if (check <= 0) {
       check = .18;
-      const t = stealing() ? { kind: 'anim', verb: '…', hint: stealing() } : drivingCar() ? { kind: 'offc', verb: 'OUT', hint: 'DRIVING — ' + Math.round(carSpeed()) + ' km/h · USE to get out' } : riding() ? { kind: 'off', verb: 'OFF', hint: 'RIDING — ' + Math.round(speedKmh()) + ' km/h · USE to get off' } : findTarget();
-      const sig = t ? t.kind + (t.place ? t.place.name : '') + (t.wall ? t.wall.id : '') + (t.bike ? t.bike.id : '') + (t.kind === 'off' ? Math.round(speedKmh() / 4) : t.kind === 'offc' ? Math.round(carSpeed() / 4) : '') : '';
-      const was = target ? target.kind + (target.place ? target.place.name : '') + (target.wall ? target.wall.id : '') : '';
-      target = t;
-      if (sig !== was) setTarget(t);
+      const list = findActions();
+      const sig = list.map(a => a.id + (a.id === 'off' ? Math.round(speedKmh() / 4) : a.id === 'out' ? Math.round(carSpeed() / 4) : '')).join('|');
+      target = list[0] || null;
+      if (sig !== lastSig) { lastSig = sig; setActions(list); }
     }
   } catch (e) {
     if (!failed) { failed = true; console.error('game update', e); try { toast('Game error: ' + (e && e.message ? e.message : e), 9000); } catch (_) { } }
@@ -211,4 +227,4 @@ export function updateGame(dt, world_) {
 }
 
 /* handy from the browser console: window.melbourneGame */
-if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, get riding() { return riding(); }, get cops() { return copCount(); }, get copList() { return copList(); }, act, save: () => store(P), places: PLACES, charge, clearCops, bust: bustNow, parked: PARKED, liveParked: liveCars(), get driving() { return drivingCar(); }, get inCar() { return drivingCar(); }, get stealing() { return stealing(); }, get traffic() { return trafficList(); }, get avatar() { return avatar; }, get policeStations() { return stations(); } };
+if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, get riding() { return riding(); }, get cops() { return copCount(); }, get copList() { return copList(); }, act, save: () => store(P), places: PLACES, charge, clearCops, bust: bustNow, parked: PARKED, liveParked: liveCars(), get driving() { return drivingCar(); }, get inCar() { return drivingCar(); }, get stealing() { return stealing(); }, get traffic() { return trafficList(); }, get avatar() { return avatar; }, get policeStations() { return stations(); }, get actions() { return findActions(); }, findActions };

@@ -45,6 +45,7 @@ export function nearestWall(P, reach = 3) {
     if (e.y0 > P.y + 2.2 || e.y1 < P.y - .8) continue;
     bd = d; best = e;
   }
+  if (best) best.d = bd;          /* how far the panel is, for ordering the action buttons */
   return best;
 }
 

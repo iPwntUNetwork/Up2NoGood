@@ -129,22 +129,25 @@ export function pinsFor(list) {
 
 /* ---------- what is close enough to use ---------- */
 const RADIUS = { shop: 26, paint: 26, save: 30, property: 30, station: 55, tram: 16 };
-export function nearest(P) {
-  let best = null;
-  const take = (t) => { if (!best || t.rank < best.rank || (t.rank === best.rank && t.dist < best.dist)) best = t; };
+/* every place in reach, in the order they matter — each one gets its own button now, so the
+   shop you are next to and the train you are standing in are two different taps */
+export function nearby(P) {
+  const out = [];
   for (const p of PLACES) {
     const d = Math.hypot(p.x - P.x, p.z - P.z);
     if (d > RADIUS[p.kind] || Math.abs(p.y - P.y) > 12) continue;
     const owned = p.kind === 'property' && S.props.includes(p.prop.id);
-    take({ kind: p.kind === 'property' && owned ? 'save' : p.kind, place: p, dist: d, rank: p.kind === 'save' || owned ? 2 : p.kind === 'property' ? 3 : 4 });
+    out.push({ kind: p.kind === 'property' && owned ? 'save' : p.kind, place: p, dist: d, rank: p.kind === 'save' || owned ? 2 : p.kind === 'property' ? 3 : 4 });
   }
   for (const s of STATIONS) {
     const d = Math.hypot(s.x - P.x, s.z - P.z);
-    if (d < RADIUS.station) take({ kind: 'station', place: s, dist: d, rank: 5 });
+    if (d < RADIUS.station) out.push({ kind: 'station', place: s, dist: d, rank: 5 });
   }
-  if (best) best.hint = hintOf(best);
-  return best;
+  out.sort((a, b) => a.rank - b.rank || a.dist - b.dist);
+  for (const t of out) t.hint = hintOf(t);
+  return out;
 }
+export function nearest(P) { return nearby(P)[0] || null; }
 function hintOf(t) {
   const p = t.place;
   if (t.kind === 'shop') return 'SHOP — ' + p.name + '  (' + TITLES[p.cat] + ')';
