@@ -114,7 +114,7 @@ export function buildHud(act) {
   });
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); sfx('tap'); if (onAct) onAct(); });
   for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => b.classList.remove('on'));
-  b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (onAct) onAct(); } });
+  b.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (onAct) onAct(); } });
   /* every extra button does its own thing */
   st.addEventListener('pointerdown', e => {
     const d = e.target && e.target.closest ? e.target.closest('.u2x') : null;
@@ -157,7 +157,7 @@ export function setActions(list) {
   list = list || [];
   const main = list[0] || null, rest = list.slice(1, 5);
   mainAction = main; extras = rest;
-  el.act.firstChild.textContent = main && main.verb ? main.verb : 'USE';
+  el.act.firstChild.textContent = main && main.verb ? main.verb + (main.key ? '  ' + main.key : '') : 'USE';
   el.act.classList.toggle('idle', !main || !main.verb);
   if (el.prompt) { el.prompt.hidden = !main; if (main) el.prompt.textContent = main.hint || main.verb || ''; }
   if (!el.stack) return;
@@ -170,7 +170,7 @@ export function setActions(list) {
   const sm = narrow(), P0 = sm ? 74 : 84, E = sm ? 58 : 66, GAP = 10;
   [...el.stack.children].forEach((d, i) => {
     const a = rest[i];
-    d.textContent = a.verb || 'USE';
+    d.textContent = (a.verb || 'USE') + (a.key ? '  ' + a.key : '');
     d.setAttribute('aria-label', a.hint || a.verb || 'do it');
     d.dataset.i = i;
     d.style.bottom = 'calc(' + (P0 + GAP + i * (E + GAP)) + 'px' + safe + ')';
@@ -207,7 +207,7 @@ export function buildRun(K) {
   });
   const release = () => { if (!K[SPRINT_KEY]) return; if (!latched && Date.now() - downAt < 220) { latched = true; return; } on(0); };
   for (const n of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) b.addEventListener(n, release);
-  b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); on(1); } });
+  b.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); on(1); } });
   b.addEventListener('keyup', e => { if (e.key === 'Enter' || e.key === ' ') on(0); });
   addEventListener('blur', () => { latched = false; on(0); });
   return b;

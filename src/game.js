@@ -16,6 +16,7 @@ import { buildPlaces, updatePlaces, nearby, nearest, shopPanel, savePanel, propP
 import { mount, dismount, drive, riding, rideInfo, speedKmh } from './game/ride.js';
 import { buildPolice, updatePolice, charge, setBustHook, setHurtHook, clearCops, copCount, copList, bustNow, nearestCop, hitCop } from './game/police.js';
 import { stride } from './game/run.js';
+import { roll } from './game/kin.js';
 import { sfx, unlock, engine, muted, toggleMute, configure, siren } from './audio.js';
 import { LITE } from './quality.js';
 import { PINS } from './minimap.js';
@@ -78,12 +79,12 @@ function findActions() {
   /* an officer in your face outranks the scenery, so the punch is the big button: they swing
      back, and the force notices every time you land one */
   const cop = nearestCop(P, 2.6);
-  if (cop) out.push({ id: 'cop:' + cop.id, verb: S.weapon ? 'ATTACK' : 'PUNCH',
+  if (cop) out.push({ id: 'cop:' + cop.id, key: 'A', verb: S.weapon ? 'ATTACK' : 'PUNCH',
     hint: (S.weapon ? 'ATTACK' : 'PUNCH') + ' — a police officer (' + Math.max(1, cop.hp) + ' to put them down, and they swing back)',
     dist: Math.hypot(cop.x - P.x, cop.z - P.z),
     run() { swing(); punch(); if (hitCop(P, S.weapon ? 2 : 1, cop.id)) refreshActions(); } });
   const wall = nearestWall(P);
-  if (wall) out.push({ id: 'spray:' + wall.id, verb: 'SPRAY', hint: 'SPRAY — this wall (' + wall.w.toFixed(1) + ' m' + (wall.painted ? ', already painted' : ', blank') + ')',
+  if (wall) out.push({ id: 'spray:' + wall.id, key: 'S', verb: 'SPRAY', hint: 'SPRAY — this wall (' + wall.w.toFixed(1) + ' m' + (wall.painted ? ', already painted' : ', blank') + ')',
     dist: wall.d || 0, run() { if (spray(world, wall)) { runFor = 0; refreshActions(); } } });
   const bike = bikeNear();
   if (bike) out.push({ id: 'ride:' + bike.id, verb: 'RIDE', hint: 'RIDE — ' + bikeName(bike),
@@ -92,7 +93,7 @@ function findActions() {
   if (car) out.push({ id: 'steal', verb: 'STEAL', hint: carHint(car), dist: car.dist,
     run() { if (steal(world, car, P)) refreshActions(); } });
   const who = nearestPerson(world, P);
-  if (who) out.push({ id: 'rob', verb: S.weapon ? 'ROB' : 'SHAKE', hint: robHint(), dist: who.dist,
+  if (who) out.push({ id: 'rob', key: 'R', verb: S.weapon ? 'ROB' : 'SHAKE', hint: robHint(), dist: who.dist,
     run() { if (holdUp(world, who, P)) refreshActions(); } });
   for (const n of nearby(P)) out.push({ id: 'at:' + n.kind + ':' + (n.place.name || '') + ':' + Math.round(n.place.x), verb: PLACE_VERB[n.kind] || 'USE', hint: n.hint, dist: n.dist,
     run() { if (n.kind === 'shop' || n.kind === 'paint') shopPanel(n.place); else if (n.kind === 'save') savePanel(n.place); else if (n.kind === 'property') propPanel(n.place); else if (n.kind === 'station') trainPanel(n.place.name); } });
@@ -100,7 +101,7 @@ function findActions() {
   if (tram) out.push({ id: 'tram:' + tram.name, verb: 'TRAM', hint: 'CATCH A TRAM — ' + tram.name,
     dist: Math.hypot(tram.x - P.x, tram.z - P.z), run() { tramPanel(tram.name); } });
   /* a swing is always possible, so it is always a button — it just sinks to the bottom */
-  out.push({ id: 'attack', verb: S.weapon ? 'ATTACK' : 'SWING', hint: S.weapon ? 'ATTACK — swing the ' + S.weapon : 'SWING — throw a fist',
+  out.push({ id: 'attack', key: 'A', verb: S.weapon ? 'ATTACK' : 'SWING', hint: S.weapon ? 'ATTACK — swing the ' + S.weapon : 'SWING — throw a fist',
     dist: 60, run() { swing(); punch(); refreshActions(); } });
   /* nearest first, but an officer swinging at you outranks the scenery: a cop in reach is the
      big button, and everything else stacks above it */
@@ -128,6 +129,29 @@ function act() {
     return;
   }
   a.run();
+}
+
+/* ---------- the keys that do one thing each ----------
+   A attacks: the officer in reach if there is one, otherwise a fist into the air. S sprays the wall
+   you are standing at. R robs whoever is closest, or rolls out of the way when there is nobody. */
+function attackNow() {
+  if (drivingCar() || riding()) return;
+  const cop = nearestCop(P, 2.6);
+  swing(); punch();
+  if (cop) hitCop(P, S.weapon ? 2 : 1, cop.id);
+  refreshActions();
+}
+function sprayNow() {
+  if (drivingCar() || riding()) return;
+  const wall = nearestWall(P);
+  if (spray(world, wall)) { runFor = 0; refreshActions(); }
+}
+function robOrRoll() {
+  if (drivingCar() || riding()) return;
+  const who = nearestPerson(world, P);
+  if (who && holdUp(world, who, P)) { refreshActions(); return; }
+  if (roll(P)) { sfx('step2', { vol: .5 }); refreshActions(); return; }
+  toast(P.up ? 'Not in the air.' : 'Nowhere to roll.', 1400);
 }
 
 /* a signature per action list, so the buttons are only rebuilt when something has really changed */
@@ -201,17 +225,23 @@ export function startGame(world_) {
     setHurtHook((n, why) => hurt(n, why));
     paint();
     ready = true;
-    toast('Melbourne. Paint walls for cash and rep. Pink poles are paint shops, blue is a train you can catch, green is a place to sleep.', 7000);
+    toast('Melbourne. Paint walls for cash and rep. Pink poles are paint shops, blue is a train you can catch, green is a place to sleep. Keys: move with the arrows or W (forward), D (right), Q (left), X (back). E does whatever is nearest, Space jumps, C crouches, A attacks, S sprays, R robs or rolls.', 9000);
   } catch (e) {
     failed = true;
     console.error('game', e);
     try { toast('Game could not start: ' + (e && e.message ? e.message : e), 9000); } catch (_) { }
   }
   addEventListener('keydown', e => {
-    const k = (e.key || '').toLowerCase();
+    const k = (e.key || '').toLowerCase(), busy = drivingCar() || riding();
     if (k === 'escape') { if (panelOpen()) { closePanel(); e.preventDefault(); } return; }
     if (panelOpen()) return;
     if (k === 'e' || k === 'f' || k === 'enter') { e.preventDefault(); act(); return; }
+    /* jump and crouch are held keys, read by the walk itself */
+    if (k === ' ') { e.preventDefault(); if (!busy) K.j = 1; return; }
+    if (k === 'c') { e.preventDefault(); if (!busy) K.c = 1; return; }
+    if (k === 'a') { e.preventDefault(); if (!e.repeat) attackNow(); return; }
+    if (k === 's') { e.preventDefault(); if (!e.repeat) sprayNow(); return; }
+    if (k === 'r') { e.preventDefault(); if (!e.repeat) robOrRoll(); return; }
     if (k === 'm') {
       e.preventDefault();
       if (!unlock()) { toast('This browser will not give the game a voice.', 2800); return; }
@@ -219,6 +249,13 @@ export function startGame(world_) {
     }
     if (/^[1-9]$/.test(k)) { const a = findActions()[+k - 1]; if (a) { e.preventDefault(); a.run(); } }
   });
+  addEventListener('keyup', e => {
+    const k = (e.key || '').toLowerCase();
+    if (k === ' ') K.j = 0;
+    else if (k === 'c') K.c = 0;
+  });
+  /* letting go of the keyboard entirely must not leave him crouched or holding a jump */
+  addEventListener('blur', () => { if (K) { K.j = 0; K.c = 0; } });
   /* a weapon in hand for the rest of the session, once bought or found */
   rentAt = 0;
 }

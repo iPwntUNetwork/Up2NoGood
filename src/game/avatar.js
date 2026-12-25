@@ -358,7 +358,7 @@ export function buildAvatar(scene) {
         chest.rotation.x = chest.rotation.z = 0;
         for (const a of arms) { a.scale.setScalar(1); a.rotation.x = 0; }
       }
-      const sp = Math.hypot(P.vx || 0, P.vz || 0);
+      const sp = Math.hypot(P.vx || 0, P.vz || 0), cr = P.cr || 0, rl = P.rollT > 0 ? 1 - P.rollT / .42 : 0;
       root.rotation.y = Math.PI - P.yaw;
       const walk = Math.min(1, sp / 3.1);
       A.ph += dt * (2.0 + sp * 1.4);
@@ -366,9 +366,9 @@ export function buildAvatar(scene) {
       const s = Math.sin(A.ph), amp = .03 + walk * .55;
       for (let i = 0; i < 2; i++) {
         const d = i ? 1 : -1, leg = legs[i];
-        leg.th.rotation.x = s * d * amp;
-        leg.sh.rotation.x = Math.max(0, -Math.cos(A.ph + (i ? Math.PI : 0)) * (walk * .82));
-        arms[i].rotation.x = -s * d * amp * .82;
+        leg.th.rotation.x = s * d * amp + cr * .95;
+        leg.sh.rotation.x = Math.max(0, -Math.cos(A.ph + (i ? Math.PI : 0)) * (walk * .82)) + cr * 1.25;
+        arms[i].rotation.x = -s * d * amp * .82 + cr * .22;
         arms[i].rotation.z = d * (.05 + Math.sin(A.t * 1.1 + i) * .012);
       }
       /* throwing one: the right arm drives forward and the shoulder turns into it */
@@ -378,11 +378,19 @@ export function buildAvatar(scene) {
         arms[0].rotation.x = .35 * k;
         chest.rotation.y = -.30 * k;
       } else if (chest.rotation.y) chest.rotation.y = 0;
-      chest.rotation.x = walk * .10 + Math.sin(A.t * 1.5) * .008;
+      chest.rotation.x = walk * .10 + Math.sin(A.t * 1.5) * .008 + cr * .38;
       chest.rotation.z = s * .028 * walk;
-      head.rotation.x = -walk * .06 + Math.sin(A.t * 1.2) * .01;
+      head.rotation.x = -walk * .06 + Math.sin(A.t * 1.2) * .01 - cr * .18;
       head.rotation.y = Math.sin(A.t * .45) * .18 * (1 - walk);
-      root.position.set(P.x, P.y + Math.abs(s) * .032 * walk, P.z);
+      root.position.set(P.x, P.y + Math.abs(s) * .032 * walk - cr * .36, P.z);
+      /* a roll: he throws himself through it, tucked up and round the shoulders */
+      if (rl > 0) {
+        const t = Math.sin(rl * Math.PI);
+        root.rotation.x = -1.35 * t; root.position.y -= .22 * t;
+        for (const leg of legs) { leg.th.rotation.x = -1.4 * t; leg.sh.rotation.x = 1.75 * t; }
+        for (const a of arms) { a.rotation.x = -.85 * t; a.rotation.z = 0; }
+        chest.rotation.x = .5 * t; head.rotation.x = .3 * t;
+      } else if (root.rotation.x) root.rotation.x = 0;
       A.mode = mode;
     },
   };
