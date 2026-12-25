@@ -8,6 +8,7 @@
    faces +x. */
 import { phys, th } from '../core.js';
 import { S, toast } from './state.js';
+import { sfx } from '../audio.js';
 
 const KH = .13, RAD = .42;
 let R = null, st = null;
@@ -31,6 +32,7 @@ export function mount(world, rec, P) {
   const spec = world.rides.spec[rec.type] || {};
   st = { x: rec.x, z: rec.z, y: groundAt(rec.x, rec.z, rec.y || th(rec.x, rec.z)), yaw: rec.heading + Math.PI / 2, v: 0, steer: 0, lean: 0, dist: 0, type: rec.type, spec, name: spec.name || 'bike' };
   if (P) { P.x = st.x; P.z = st.z; P.y = st.y; P.yaw = st.yaw; P.vx = P.vz = 0; P.u = 0; }
+  sfx(st.type === 'scooter' ? 'scooter' : 'bikeBell');       // a Lime bell, or a scooter waking up
   toast(st.name + ' — forward to go, left and right to steer, the button to get off.', 3200);
   return true;
 }
@@ -42,6 +44,7 @@ export function dismount(world, P) {
   try { R.park(x, z, heading); } catch (e) { console.error(e); }
   R = null; st = null;
   if (P) { P.x = x; P.z = z; P.yaw = yaw; P.vx = P.vz = 0; }
+  sfx('park');
   toast('Parked it.', 1400);
   return true;
 }

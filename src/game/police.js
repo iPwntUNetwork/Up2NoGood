@@ -5,6 +5,7 @@
 import { th, phys, col } from '../core.js';
 import { crowdPiece, pieceSet, pieceDone, COP_LOOK, PSO_LOOK } from '../people.js';
 import { S, toast, paint, money } from './state.js';
+import { sfx, siren } from '../audio.js';
 import { stations, nearestStation, placeSign } from './stations.js';
 
 const COPS = [];
@@ -37,7 +38,7 @@ export function setHurtHook(fn) { onHurt = fn; }
 export function charge(n, why) {
   const before = S.wanted || 0;
   S.wanted = Math.max(0, Math.min(5, before + n));
-  if (S.wanted > before) { quiet = 0; paint(); toast((why ? why + ' ' : '') + 'Wanted: ' + S.wanted + ' of 5. Keep out of sight and it drops.', 3000); }
+  if (S.wanted > before) { quiet = 0; paint(); sfx('wanted', { gap: .3 }); siren(true); toast((why ? why + ' ' : '') + 'Wanted: ' + S.wanted + ' of 5. Keep out of sight and it drops.', 3000); }
 }
 
 /* nothing to remove from the scene any more: an officer is a slot in the instanced mesh */
@@ -78,10 +79,10 @@ export function hitCop(P, power = 1, id) {
   const c = (id && COPS.find(q => q.id === id)) || nearestCop(P, 2.6);
   if (!c) return null;
   if (Math.hypot(c.x - P.x, c.z - P.z) > 3.2) return null;      // they stepped out of reach
-  c.hp -= power; c.stun = .75;
+  c.hp -= power; c.stun = .75; sfx('hit');
   const dx = c.x - P.x, dz = c.z - P.z, d = Math.hypot(dx, dz) || 1;
   c.x += dx / d * .55; c.z += dz / d * .55;            // knocked back a step
-  if (c.hp <= 0) { c.down = 7; c.hp = 3; }
+  if (c.hp <= 0) { c.down = 7; c.hp = 3; sfx('copDown', { vol: 1.1 }); }
   charge(2, c.down > 0 ? 'You dropped a cop.' : 'You hit a cop.');
   return c;
 }
@@ -111,11 +112,13 @@ function flush() {
 }
 
 function bust(P, world) {
+  sfx('bust', { gap: 1 }); siren(false);
   const lost = Math.round((S.cash || 0) * .25);
   S.cash -= lost; S.health = Math.max(20, (S.health || 100) - 20); S.wanted = 0;
   clearCops(); quiet = 0; cool = 6;
   if (onBust) { try { onBust(); } catch (e) { console.error(e); } }
   paint();
+  setTimeout(() => sfx('station', { vol: .8 }), 600);      // the platform chime you wake up to
   /* straight to the nearest police station, not a train platform */
   let where = null;
   try {
@@ -200,9 +203,9 @@ export function updatePolice(P, dt, world) {
   if (nearestCopDist(P) > 45) {
     quiet += dt;
     if (quiet > 13) {
-      quiet = 0; S.wanted = Math.max(0, want - 1); paint();
+      quiet = 0; S.wanted = Math.max(0, want - 1); paint(); sfx('calm', { gap: .5 });
       if (S.wanted) toast('Wanted down to ' + S.wanted + '.', 2000);
-      else { toast('The heat is off. Eye out for a patrol.', 2200); clearCops(); }
+      else { toast('The heat is off. Eye out for a patrol.', 2200); clearCops(); siren(false); }
     }
   } else quiet = 0;
   flush();

@@ -10,6 +10,7 @@ import { buildProps } from './props.js';
 import { buildMinimap } from './minimap.js';
 import { buildDpad } from './dpad.js';
 import { stride } from './game/run.js';
+import { unlock, sfx, engine } from './audio.js';
 import { buildOcclusion } from './occlusion.js';
 import { initTiles } from './city/tiles.js';
 import { initDetail } from './city/detail.js';
@@ -137,7 +138,7 @@ async function start() {
   /* developer hooks for the next stage: graffiti layers bind to named wall panels */
   window.melbourne = { rides, metro, map: chart, go, under, underData: H.under, railData: H.rail, crossData: H.sx, city, detail: detailC, THREE, scene, camera: cam, renderer: R, player: P, physics: phys, keys: K, step, vehicles: veh, people: ppl, signals: sig, occlusion: occ, quality: { low: LOW, lite: LITE, min: MIN, gpu: GPU, get ratio() { return pr; } }, manual: false, graffiti: { surfaces: graffiti.surfaces, baseArt: graffiti.art, apply(id, image) { const m = graffiti.surfaces.get(id); if (!m) return null; const t = image && image.isTexture ? image : new THREE.CanvasTexture(image); t.colorSpace = THREE.SRGBColorSpace; m.material = stdMat({ map: t, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 }); m.receiveShadow = true; m.visible = true; return m; }, clear(id) { const m = graffiti.surfaces.get(id); if (m) m.visible = false; } } };
   startGame(window.melbourne);
-  bootStep('ready'); bootDone();
+  bootStep('ready'); bootDone(); sfx('open', { vol: .7 });
   R.setAnimationLoop(t => { if (!window.melbourne.manual && !window.melbourne.map.open) frame(t); });
 }
 /* the startup page is already parsed and painted before this script runs, so start straight away;

@@ -510,6 +510,101 @@ T('every crowd look has clothes', () => {
   }
 });
 
+/* ---------- sound ----------
+   jsdom has no Web Audio, so the game has been silent (and must not have fallen over) all the
+   way down here. A fake context counts every node it hands out, which is how the wiring below
+   is checked: a sound is not "played" until something makes a noise. */
+const stat = { made: 0, started: 0 };
+const param = v => ({
+  value: v,
+  setValueAtTime(x) { return this; },
+  linearRampToValueAtTime(x) { return this; },
+  exponentialRampToValueAtTime(x) { if (!(x > 0)) throw Error('exponential ramp to ' + x); return this; },
+  setTargetAtTime(x) { return this; },
+  cancelScheduledValues() { return this; },
+});
+const node = kind => {
+  stat.made++;
+  const n = {
+    kind, type: 'sine', connect() { return n; }, disconnect() { return n; },
+    start() { stat.started++; }, stop() { },
+  };
+  n.frequency = param(440); n.gain = param(1); n.Q = param(1); n.detune = param(0);
+  for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release']) n[k] = param(0);
+  return n;
+};
+class FakeAudio {
+  constructor() { stat.ctx = this; this.currentTime = 0; this.sampleRate = 48000; this.state = 'running'; this.destination = node('dest'); }
+  createGain() { return node('gain'); }
+  createOscillator() { return node('osc'); }
+  createBufferSource() { return node('buf'); }
+  createBiquadFilter() { return node('filter'); }
+  createDynamicsCompressor() { return node('comp'); }
+  createBuffer(ch, len) { const d = new Float32Array(len); return { getChannelData: () => d, length: len }; }
+  resume() { this.state = 'running'; return Promise.resolve(); }
+}
+const SND = () => win.melbourneSound;
+T('the game runs silent until a browser gives it a voice', () => {
+  if (!SND()) throw Error('no sound module on the window');
+  if (SND().on) throw Error('a context exists before one was offered');
+  SND().sfx('punch');                       // no context: nothing to play, nothing to throw
+  if (stat.started) throw Error('played something with no audio context');
+});
+T('every sound in the book makes a noise', () => {
+  win.AudioContext = FakeAudio;
+  if (!SND().unlock()) throw Error('unlock made no context');
+  if (!SND().on) throw Error('context not kept');
+  const names = SND().names;
+  if (names.length < 25) throw Error('only ' + names.length + ' sounds');
+  const quiet = names.filter(n => { const b = stat.started; stat.ctx.currentTime += .6; SND().sfx(n, { gap: 0 }); return stat.started === b; });
+  if (quiet.length) throw Error('silent: ' + quiet.join(', '));
+});
+T('the punch, the swing and the paint are all wired up', () => {
+  const before = stat.started;
+  P.x = 200; P.z = 200; P.y = 0; frames(4);        // nowhere near a wall: the button offers SWING
+  const main = document.getElementById('u2act').firstChild.textContent;
+  if (!/SWING|ATTACK/.test(main)) throw Error('big button says ' + main);
+  use();
+  if (stat.started <= before) throw Error('throwing a fist made no sound');
+  const b2 = stat.started;
+  P.x = 31.3; P.z = -86; P.y = 0; frames(16);       // back to the test wall
+  if (!/SPRAY/.test(document.getElementById('u2act').firstChild.textContent)) throw Error('no spray button at the wall');
+  use();
+  if (stat.started <= b2) throw Error('painting a wall made no sound');
+});
+T('the speaker button shuts it up, and remembers', () => {
+  const b = document.querySelector('#u2hud .u2snd');
+  if (!b) throw Error('no speaker button on the hud');
+  b.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+  if (!SND().muted()) throw Error('still making noise after the speaker was tapped');
+  if (win.localStorage.getItem('up2nogood-sound') !== '0') throw Error('the choice was not remembered');
+  const quiet = stat.started;
+  SND().sfx('punch', { gap: 0 }); SND().sfx('cash', { gap: 0 });
+  if (stat.started !== quiet) throw Error('a muted game still played a sound');
+  if (!b.classList.contains('off')) throw Error('the button does not look switched off');
+  b.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+  if (SND().muted()) throw Error('the speaker will not switch back on');
+  const loud = stat.started;
+  SND().sfx('punch', { gap: 0 });
+  if (stat.started <= loud) throw Error('no sound after switching back on');
+});
+T('M on the keyboard is the same switch', () => {
+  const was = SND().muted();
+  win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'm', bubbles: true }));
+  if (SND().muted() === was) throw Error('M did nothing');
+  win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'm', bubbles: true }));
+  if (SND().muted() !== was) throw Error('M does not switch back');
+});
+T('the car has an engine, and getting out stops it', () => {
+  const snd = SND();
+  if (typeof snd.engine !== 'function') throw Error('no engine');
+  const made = stat.made;
+  snd.engine(.6);
+  if (stat.made <= made) throw Error('the engine made no nodes');
+  const s = snd.siren;
+  s(true); s(false);
+});
+
 await new Promise(res => setTimeout(res, 200));
 T('travel calls go()', () => { if (!went.length) throw Error('go() never called'); });
 

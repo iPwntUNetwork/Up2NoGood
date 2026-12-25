@@ -11,11 +11,13 @@
    This file joins them up: one button does whatever is nearest. */
 
 import { THREE } from './core.js';
-import { S, load, store, money, buildHud, buildRun, paint, setActions, toast, closePanel, panelOpen, blink } from './game/state.js';
+import { S, load, store, money, buildHud, buildRun, paint, paintSound, setActions, toast, closePanel, panelOpen, blink } from './game/state.js';
 import { buildPlaces, updatePlaces, nearby, nearest, shopPanel, savePanel, propPanel, trainPanel, tramPanel, nearTram, pinsFor, PROPS, PLACES } from './game/places.js';
 import { mount, dismount, drive, riding, rideInfo, speedKmh } from './game/ride.js';
 import { buildPolice, updatePolice, charge, setBustHook, setHurtHook, clearCops, copCount, copList, bustNow, nearestCop, hitCop } from './game/police.js';
 import { stride } from './game/run.js';
+import { sfx, unlock, engine, muted, toggleMute, configure, siren } from './audio.js';
+import { LITE } from './quality.js';
 import { PINS } from './minimap.js';
 import { buildCars, updateCars, nearestStealable, hintFor as carHint, steal, driveCar, exitCar, drivingCar, carSpeed, setHitHook, liveCars, stealing, trafficList } from './game/cars.js';
 import { nearestPerson, holdUp, tickMug, robHint } from './game/mug.js';
@@ -27,15 +29,16 @@ import { buildTags, nearestWall, spray } from './game/tag.js';
 
 let ready = false, w = null, P = null, K = null, world = null;
 let target = null, clock = 0, check = 0, runFor = 0, rentAt = 0, lastY = 1e9, failed = false, lastSig = '';
-let stuckFor = 0, wasX = 0, wasZ = 0, shiftBound = false;
+let stuckFor = 0, wasX = 0, wasZ = 0, shiftBound = false, stepTo = 0, stepX = 0, stepZ = 0, stepL = false, ambT = 0;
 let held = null, swingT = 1e9, avatar = null;
 
 /* ---------- swinging: a weapon if you have one, a fist either way ---------- */
-function punch() { if (avatar) avatar.punch(); }
+function punch() { if (avatar) avatar.punch(); sfx('punch'); }
 
 /* ---------- a weapon in your hand ---------- */
 function swing() {
   if (!S.weapon) return false;
+  sfx('swing');
   if (!held) {
     held = new THREE.Group(); held.name = 'held_weapon';
     for (const [geo, mat] of itemParts(S.weapon)) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; held.add(m); }
@@ -141,10 +144,12 @@ function refreshActions() {
 /* ---------- health, rent, getting wasted ---------- */
 function hurt(amount, why) {
   S.health = Math.max(0, S.health - amount);
+  if (amount >= 1) sfx('hurt', { gap: .25 });
   paint();
   if (S.health <= 0) wasted(why);
 }
 function wasted(why) {
+  sfx('wasted', { gap: 2 });
   if (drivingCar()) exitCar(P);
   if (riding()) dismount(world, P);
   const home = PROPS.find(p => S.props.includes(p.id));
@@ -162,7 +167,7 @@ function rent(dt) {
   rentAt = 0;
   const sum = PROPS.filter(p => S.props.includes(p.id)).reduce((a, p) => a + p.rent, 0);
   if (!sum) return;
-  S.cash += sum; paint();
+  S.cash += sum; paint(); sfx('cash', { vol: .8 });
   toast('Rent came in: ' + money(sum) + ' from your ' + (S.props.length === 1 ? 'place' : 'places') + '.', 2400);
 }
 
@@ -171,6 +176,8 @@ export function startGame(world_) {
   world = world_; P = world.player; K = world.keys || {};
   load();
   try {
+    configure({ voices: LITE ? 14 : 26 });
+    if (S.wanted) siren(true);      // a save with the force on you keeps its sirens
     buildHud(act);
     buildRun(K);
     if (!shiftBound) {
@@ -187,7 +194,7 @@ export function startGame(world_) {
     avatar = buildAvatar(world.scene);
     buildStations(world);
     updateStations(P, 1);   // any station already in sight gets its board
-    setHitHook((n, why) => { hurt(n, why); toast('Hit by ' + why + ' — ' + n + ' health gone.', 2200); });
+    setHitHook((n, why) => { sfx('crash'); hurt(n, why); toast('Hit by ' + why + ' — ' + n + ' health gone.', 2200); });
     pinsFor(PINS);
     /* out of whatever you were in before the cells, or the car would drag you back off the station step */
     setBustHook(() => { if (drivingCar()) exitCar(P); if (riding()) dismount(world, P); });
@@ -205,6 +212,7 @@ export function startGame(world_) {
     if (k === 'escape') { if (panelOpen()) { closePanel(); e.preventDefault(); } return; }
     if (panelOpen()) return;
     if (k === 'e' || k === 'f' || k === 'enter') { e.preventDefault(); act(); return; }
+    if (k === 'm') { e.preventDefault(); unlock(); toggleMute(); paintSound(); sfx('ui'); return; }
     if (/^[1-9]$/.test(k)) { const a = findActions()[+k - 1]; if (a) { e.preventDefault(); a.run(); } }
   });
   /* a weapon in hand for the rest of the session, once bought or found */
@@ -241,10 +249,37 @@ export function updateGame(dt, world_) {
     updateStations(P, dt);
     /* a real fall costs a little health; a big jump is a train ride, not a fall */
     const drop = lastY - P.y;
+    if (drop > .8 && drop < 8 && !P.u) sfx('land', { vol: .5 + Math.min(1, drop / 4) * .6, gap: .2 });
     if (drop > 1.4 && drop < 8 && !P.u) hurt(4, 'a fall');
     lastY = P.y;
     /* running for ages tires you out; food puts it back */
-    if (P.run > .82) { runFor += dt; if (runFor > 2.5) hurt(dt * .9, 'exhaustion'); } else runFor = Math.max(0, runFor - dt * 2);
+    if (P.run > .82) { runFor += dt; if (runFor > 2.5) { hurt(dt * .9, 'exhaustion'); sfx('breath', { gap: 1.1 }); } } else runFor = Math.max(0, runFor - dt * 2);
+    /* the city makes its own noise: a tram bell when a tram goes past, and the trains at
+       Flinders Street. Cheap: a distance check four times a second, and a cap on how often. */
+    ambT -= dt;
+    if (ambT <= 0) {
+      ambT = .35;
+      try {
+        const V = world.vehicles;
+        const near = list => {
+          let d = 1e9;
+          for (const c of list) {
+            if (c.v !== undefined && !(c.v > .8) && !c.move) continue;
+            for (const k of c.cars || []) { const o = k.o; if (!o || !o.position) continue; const q = Math.hypot(o.position.x - P.x, o.position.z - P.z); if (q < d) d = q; }
+          }
+          return d;
+        };
+        if (V && V.trams) { const d = near(V.trams); if (d < 18) sfx('tramBell', { vol: Math.max(.18, 1 - d / 20), gap: 6 }); }
+        if (V && V.trains) { const d = near(V.trains); if (d < 50) sfx('trainPass', { vol: Math.max(.25, 1 - d / 55), gap: 9 }); }
+      } catch (e) { }
+    }
+    /* feet on the pavement: a step every stride, and a longer stride when you are running */
+    stepTo += Math.hypot(P.x - stepX, P.z - stepZ); stepX = P.x; stepZ = P.z;
+    if (stepTo > 12) stepTo = 0;                       // a train ride or a teleport, not a walk
+    if (stepTo > .95 + .75 * (P.run || 0)) {
+      stepTo = 0; stepL = !stepL;
+      if (!drivingCar() && !riding() && !P.u) sfx(stepL ? 'step' : 'step2', { vol: .5 + .5 * (P.run || 0), gap: .1 });
+    }
     /* a lift out of anywhere you should not be: a body standing still inside a building shell for a
        few seconds gets put back on the nearest bit of street it can legitimately stand on */
     if (Math.hypot(P.x - wasX, P.z - wasZ) < .02 && !P.u) stuckFor += dt; else stuckFor = 0;
@@ -272,4 +307,4 @@ export function updateGame(dt, world_) {
 }
 
 /* handy from the browser console: window.melbourneGame */
-if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, get riding() { return riding(); }, get cops() { return copCount(); }, get copList() { return copList(); }, act, save: () => store(P), places: PLACES, charge, clearCops, bust: bustNow, parked: PARKED, liveParked: liveCars(), get driving() { return drivingCar(); }, get inCar() { return drivingCar(); }, get stealing() { return stealing(); }, get traffic() { return trafficList(); }, get avatar() { return avatar; }, get policeStations() { return stations(); }, get actions() { return findActions(); }, findActions, stride };
+if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, get riding() { return riding(); }, get cops() { return copCount(); }, get copList() { return copList(); }, act, save: () => store(P), places: PLACES, charge, clearCops, bust: bustNow, parked: PARKED, liveParked: liveCars(), get driving() { return drivingCar(); }, get inCar() { return drivingCar(); }, get stealing() { return stealing(); }, get traffic() { return trafficList(); }, get avatar() { return avatar; }, get policeStations() { return stations(); }, get actions() { return findActions(); }, findActions, stride, sfx, engine, get muted() { return muted(); } };

@@ -5,6 +5,7 @@ import { THREE, Batch, MAT, th } from '../core.js';
 import { LITE } from '../quality.js';
 import { S, money, paint, toast, blink, openPanel, closePanel, store } from './state.js';
 import { charge } from './police.js';
+import { sfx } from '../audio.js';
 import pois from '../pois.json';
 import { M } from '../metro/data.js';
 
@@ -160,14 +161,14 @@ function hintOf(t) {
 
 /* ---------- panels ---------- */
 function buy(item) {
-  if (S.cash < item.price) { toast('Not enough cash. You need ' + money(item.price - S.cash) + ' more.', 2000); return false; }
+  if (S.cash < item.price) { toast('Not enough cash. You need ' + money(item.price - S.cash) + ' more.', 2000); sfx('deny'); return false; }
   S.cash -= item.price;
   if (item.cans) S.cans += item.cans;
   if (item.textas) S.textas += item.textas;
   if (item.weapon) S.weapon = item.weapon;
   if (item.heal) S.health = Math.min(100, S.health + item.heal);
   if (item.rep) S.rep += item.rep;
-  paint(); return true;
+  paint(); sfx('buy'); return true;
 }
 export function shopPanel(place) {
   const stock = STOCK[place.cat] || STOCK.grocer;
@@ -181,7 +182,8 @@ export function shopPanel(place) {
     onPick: () => {
       const take = 45 + Math.round(Math.random() * 120);
       S.cash += take; S.rep = Math.max(0, S.rep - 4); S.robbed = (S.robbed || []).concat(place.name);
-      paint(); toast('You leaned on the counter and walked out with ' + money(take) + '. Rep -4. They will remember your face.', 3200); blink(); closePanel(); charge(2, 'The till was shaken.');
+      paint(); sfx('cash'); sfx('hit', { at: .12, vol: .7 });
+      toast('You leaned on the counter and walked out with ' + money(take) + '. Rep -4. They will remember your face.', 3200); blink(); closePanel(); charge(2, 'The till was shaken.');
     },
   });
   openPanel({ title: place.name, sub: place.kind === 'paint' ? 'Paint supply · ' + money(S.cash) + ' on you' : TITLES[place.cat] + ' · ' + money(S.cash) + ' on you', rows, foot: 'Prices are Melbourne prices. Walk away whenever you like.' });
@@ -193,7 +195,7 @@ export function savePanel(place) {
     title: 'Save at ' + name,
     sub: 'Sleep here, get your health back and keep everything you have.',
     rows: [
-      { label: 'Sleep it off', note: 'saves the game · health back to 100', cls: 'good', onPick: () => { S.health = 100; const ok = store(w.player); paint(); toast(ok ? 'Game saved. Health back to 100.' : 'Could not save: the browser is blocking storage.', 2600); closePanel(); } },
+      { label: 'Sleep it off', note: 'saves the game · health back to 100', cls: 'good', onPick: () => { S.health = 100; const ok = store(w.player); paint(); sfx('save'); toast(ok ? 'Game saved. Health back to 100.' : 'Could not save: the browser is blocking storage.', 2600); closePanel(); } },
       { label: 'Your tag name', note: 'the name that goes on the wall', right: S.tag, onPick: () => { closePanel(); renamePanel(); } },
     ],
     foot: 'Everything you own is saved. Your spot on the map is saved too.',
@@ -244,6 +246,7 @@ export function tramPanel(from) {
 function travel(name, z, label) {
   const nm = label || name;
   closePanel(); toast('Going to ' + nm + '…', 1800);
+  sfx(z === undefined ? 'train' : 'tram');                 // a ride on the rails, not a walk
   setTimeout(() => {
     let ok = false;
     try { ok = z === undefined ? w.go(name) : w.go(name, z); } catch (e) { console.error(e); }
