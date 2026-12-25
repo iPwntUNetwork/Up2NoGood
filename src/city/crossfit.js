@@ -45,4 +45,37 @@ export function fitCross(group, cull) {
     face(-399, 8, 4, 'chem', 'Pharmacy', '#1f6b4a', '#ffffff');
     post(F, -1333.2, G(-1333.2, -420.6), -420.6, 0, 'Bourke Street Bridge', DK, YEL, 4.4);
     [[-1337.6, -413.6, E], [-1337.8, -371, E], [-1337.6, -338.6, E], [-1348.6, -414.6, W], [-1348.4, -406, W], [-1346, -395.4, E], [-1347, -349, E], [-1344.6, -309.6, E], [-1339, -286, E], [-1341, -236, N]].forEach(([x, z, r], i) => F.at(x, G(x, z), z, 0).man(0, 0, r, i + 5)); add(F, -1340, -340, 115, 8); }
+  { /* the hall inside the Spencer Street doors: the boards everybody reads, the gateline, kiosks,
+       tables, a lift up to the bridge and the signs that tell you where anything is */
+    const F = new Fit('cross_hall'), G = (x, z) => gth(x, z) + .03;
+    for (const [x, z] of [[-1341, -296], [-1341, -350], [-1341, -402]]) F.at(x, G(x, z), z, E).board(0, 3.55, 0, 5.4, 1.6, 6.9);
+    { const LY = G(-1355.4, -433); F.at(-1355.4, LY, -433, E).lift(X.by - LY + .2, 2.2, 2.2, 'Bridge & platforms'); }
+    F.at(-1355.4, G(-1355.4, -433) + 3.05, -433, E).sign('Lifts', 2.9, 0, -.1, 1.5, DK, YEL, { one: 1 });
+    /* the gateline, with a way past it at either end */
+    F.at(-1358.6, G(-1358.6, -316), -316, W).gates(4, -7.2, 7.2);
+    for (const z of [-322.4, -309.6]) F.at(-1359.6, G(-1359.6, z), z, W).reader(0, .55);
+    F.at(-1358.4, G(-1358.4, -316) + 2.85, -316, W).sign('Platforms 1 - 8', 0, 0, -.6, 4.6, NAVY, '#ffffff', { drop: .9 });
+    F.at(-1359.4, G(-1359.4, -330) + 2.8, -330, W).sign('myki  -  touch on and off', 0, 0, -.4, 4.4, DK, YEL, { drop: .8 });
+    /* two kiosks and somewhere to sit with a coffee */
+    unit(F, -1344.6, G(-1344.6, -318), -318, E, 3.4, 2.6, 'cafe', 'Spencer St Coffee', '#4a3527', '#ffe9b8');
+    unit(F, -1344.6, G(-1344.6, -382), -382, E, 3.2, 2.6, 'news', 'Herald & Weekly', '#1f5fa0');
+    for (let i = 0; i < 7; i++) { const x = -1353.6 + i % 2 * 3.4, z = -292 - (i / 2 | 0) * 3.6; F.at(x, G(x, z), z, 0).table(0, 0, i); }
+    for (const [x, z] of [[-1352, -276], [-1352, -410], [-1346, -444]]) { F.at(x, G(x, z), z, 0).bench(0, 0); F.bench(.95, 0, N); }
+    for (const [x, z] of [[-1348, -270], [-1344, -368], [-1356, -390]]) F.at(x, G(x, z), z, 0).bin();
+    /* the toilets and the way out, low enough to read from under the bridge */
+    F.at(-1354.6, G(-1354.6, -447), -447, N).sign('Toilets   -   male, female, accessible', 0, 2.6, 0, 4.8, DK, '#ffffff', { drop: .12 });
+    for (const x of [-1.5, 1.5]) F.box(x - .62, x + .62, 0, 2.16, -.04, .04, '#3b4448', 1, 'f');
+    F.at(-1343.6, G(-1343.6, -262), -262, E).sign('Way out  -  Spencer Street', 0, 2.85, 0, 4.6, DK, YEL, { drop: .5 });
+    F.at(-1348.6, G(-1348.6, -404), -404, E).sign('Bourke Street Bridge  ^', 0, 3.1, 0, 4.2, DK, '#ffffff', { drop: .3 });
+    F.at(-1349.6, G(-1349.6, -246), -246, E).sign('Taxis  -  24 hours', 0, 2.9, 0, 3.2, DK, YEL, { drop: .3 });
+    [[-1346.4, -290, N], [-1342.8, -304, .4], [-1351.2, -327, N], [-1343.2, -344, W], [-1347.6, -362, N], [-1349.8, -376, E], [-1342.4, -392, .6], [-1353.2, -412, N], [-1346, -428, E], [-1350.4, -440, .2]].forEach(([x, z, r], i) => F.at(x, G(x, z), z, 0).man(0, 0, r, i + 11));
+    add(F, -1345, -360, 118, 13);
+  }
+  { /* the boards over the two concourses, where you look up on the way in */
+    const F = new Fit('cross_boards'), y = X.cy, B = X.by;
+    for (const [x, z] of [[-1470, -240], [-1420, -240], [-1444, -256]]) F.at(x, y, z, 0).board(0, 3.4, 0, 5.6, 1.7, 4.6);
+    for (const [x, z] of [[-1490, -436], [-1436, -436], [-1382, -436]]) F.at(x, B, z, 0).board(0, 3.2, 0, 5.6, 1.7, 3.4);
+    for (const [x, z, a, yy] of [[-1500, -244, N, y], [-1390, -244, N, y], [-1502, -434, S, B], [-1360, -434, S, B]]) F.at(x, yy, z, a).sign('Way out  -  Spencer Street', 0, 2.9, 0, 3.6, DK, YEL, { drop: .4 });
+    add(F, -1440, -330, 130, 14);
+  }
 }
