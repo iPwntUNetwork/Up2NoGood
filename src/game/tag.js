@@ -4,6 +4,7 @@
 import { THREE } from '../core.js';
 import { S, toast, money, paint as repaint, blink } from './state.js';
 import { nearestCopDist, charge } from './police.js';
+import { sfx } from '../audio.js';
 
 const walls = [];                 // { id, x, z, y, w, h, mesh, painted }
 const grid = new Map();           // 40 m cells -> indices
@@ -109,11 +110,12 @@ function drawTag(c, text, kind, pair) {
 
 /* ---------- do it ---------- */
 export function spray(world, wall) {
-  if (!wall) { toast('Nothing to paint here. Find a wall.', 1800); return false; }
+  if (!wall) { toast('Nothing to paint here. Find a wall.', 1800); sfx('deny'); return false; }
   const small = wall.w < 4.5 && wall.h < 3.4;
   const gear = S.cans > 0 ? 'can' : (small && S.textas > 0 ? 'texta' : null);
   if (!gear) {
     toast(S.textas > 0 ? 'Out of cans. Try a texta on a smaller wall, or buy paint.' : 'Out of paint. Paint shops are marked in pink.', 2600);
+    sfx('deny');
     return false;
   }
   const pair = pick(NEON);
@@ -129,6 +131,8 @@ export function spray(world, wall) {
   wall.painted = true;
   try { const P = world.player; if (P && nearestCopDist(P) < 22) charge(1, 'A cop watched you paint that.'); } catch (e) { }
   blink();
+  sfx(gear === 'can' ? 'spray' : 'texta');
+  sfx('cash', { at: gear === 'can' ? .42 : .25, vol: .9 });
   repaint();
   toast((over ? 'Went over an old piece' : 'Fresh wall') + ' — ' + wall.w.toFixed(1) + ' m of wall, ' + money(cash) + ', +' + rep + ' rep' + (gear === 'texta' ? ' (texta)' : ''), 2400);
   return true;

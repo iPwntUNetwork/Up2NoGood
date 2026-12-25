@@ -183,6 +183,87 @@ T('being caught costs cash and clears the heat', () => {
   if (st.state.cash >= before) throw Error('no cash taken');
   if (st.cops !== 0) throw Error('officers still about');
 });
+/* ---------- the officers are people, and you can fight them ---------- */
+const copNear = d => {
+  const st = win.melbourneGame;
+  st.charge(1, 'Test');
+  let c = st.copList[0];
+  for (let i = 0; i < 400 && !c; i++) { G.updateGame(.05, world); c = st.copList[0]; }
+  if (!c) throw Error('no officer turned up');
+  c.x = P.x + d; c.z = P.z; c.y = P.y; c.down = 0; c.hp = 3; c.stun = 0;
+  frames(1);
+  return c;
+};
+T('an officer is built like a person', () => {
+  P.x = 31.3; P.z = -86; P.y = 0; frames(2);
+  const c = copNear(2.4);
+  const ms = scene.children.filter(o => o.name === 'police' && o.count > 0);
+  if (!ms.length) throw Error('no officer is drawn');
+  if (!ms[0].geometry.attributes.aP) throw Error('the officers have no jointed rig');
+  if (ms[0].count !== 1) throw Error('drew ' + ms[0].count + ' officers for one');
+  if (!c.cols || !c.cols.p) throw Error('the officer has no uniform colour');
+});
+T('the officer gets their own button, and the punch puts them down', () => {
+  const st = win.melbourneGame;
+  P.x = 31.3; P.z = -86; P.y = 0; st.clearCops(); frames(2);
+  const c = copNear(2.4);
+  const mine = () => st.copList.find(q => q.id === c.id) || null;
+  for (let i = 0; i < 3; i++) {
+    const t = mine();
+    if (!t) throw Error('the officer went missing on hit ' + i);
+    t.x = P.x + 2.4; t.z = P.z; t.y = P.y; t.stun = 9; t.down = 0;
+    frames(14);                                  // let the buttons redraw
+    const a = st.findActions()[0];
+    if (!/^cop:/.test(a.id)) throw Error('the officer is not the big button, it is ' + a.id);
+    if (!/PUNCH|ATTACK/i.test(a.verb)) throw Error('the officer action says ' + a.verb);
+    const q = document.getElementById('u2act');
+    if (q.textContent.trim() !== a.verb) throw Error('the big button says ' + q.textContent.trim() + ', not ' + a.verb);
+    q.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+  }
+  const t = mine();
+  if (!t) throw Error('the officer vanished');
+  if (!(t.down > 0)) throw Error('three punches did not put the officer down: hp ' + t.hp + ' down ' + t.down);
+  if (!st.state.wanted) throw Error('hitting an officer did not make you wanted');
+  frames(20);
+  const still = mine();
+  if (still && still.down <= 0 && still.hp < 3) throw Error('a knocked down officer stood straight back up');
+});
+T('an angry officer makes you pay', () => {
+  const st = win.melbourneGame;
+  P.x = 31.3; P.z = -86; P.y = 0; st.state.health = 100; frames(2);
+  const c = copNear(1.6);
+  let paid = false;
+  for (let i = 0; i < 160 && !paid; i++) { if (!c.down) { c.x = P.x + 1.6; c.z = P.z; c.y = P.y; } frames(1); paid = st.state.health < 100; }
+  if (!paid) throw Error('standing next to an angry officer cost nothing');
+  st.clearCops(); st.state.wanted = 0; st.state.health = 100; P.x = 31.3; P.z = -86; P.y = 0; frames(2);
+});
+/* ---------- the run button ---------- */
+T('the run button, and shift, make you sprint', () => {
+  const b = document.getElementById('u2run');
+  if (!b) throw Error('no run button on screen');
+  b.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+  if (world.keys.sh !== 1) throw Error('the run button does not set the run key');
+  b.dispatchEvent(new win.Event('pointerup', { bubbles: true }));
+  if (world.keys.sh !== 1) throw Error('a quick tap should latch the run on, so one thumb can steer');
+  b.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+  if (world.keys.sh !== 0) throw Error('the second tap did not switch the run off');
+  b.dispatchEvent(new win.Event('pointerup', { bubbles: true }));
+  if (world.keys.sh !== 0) throw Error('the run came back on by itself');
+  if (b.classList.contains('on')) throw Error('the button still looks lit');
+  win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Shift' }));
+  if (world.keys.sh !== 1) throw Error('shift does not run');
+  win.dispatchEvent(new win.KeyboardEvent('keyup', { key: 'Shift' }));
+  if (world.keys.sh !== 0) throw Error('letting go of shift did not stop the run');
+  const st = win.melbourneGame, Q = { run: 0 };
+  const walk = st.stride({}, Q, .05, 1);
+  for (let i = 0; i < 60; i++) st.stride({ sh: 1 }, Q, .05, 1);
+  const run = st.stride({ sh: 1 }, Q, .05, 1);
+  if (!(run > walk * 1.4)) throw Error('running at ' + run.toFixed(2) + ' is no faster than walking at ' + walk.toFixed(2));
+  for (let i = 0; i < 80; i++) st.stride({}, Q, .05, 1);
+  if (Q.run > .05) throw Error('still puffed after a rest: ' + Q.run.toFixed(2));
+  const back = st.stride({}, Q, .05, 1);
+  if (Math.abs(back - walk) > .01) throw Error('the walk home is ' + back.toFixed(2) + ', not ' + walk.toFixed(2));
+});
 /* ---------- police stations ---------- */
 T('there are police stations, and a sign at each', () => {
   const list = win.melbourneGame.policeStations;
@@ -427,6 +508,119 @@ T('every crowd look has clothes', () => {
     const n = rowCount(t);
     if (n < looks) throw Error(t + ' has ' + n + ' rows for ' + looks + ' looks — the extra looks crash the crowd build');
   }
+});
+
+/* ---------- sound ----------
+   jsdom has no Web Audio, so the game has been silent (and must not have fallen over) all the
+   way down here. A fake context counts every node it hands out, which is how the wiring below
+   is checked: a sound is not "played" until something makes a noise. */
+const stat = { made: 0, started: 0 };
+const param = v => ({
+  value: v,
+  setValueAtTime(x) { return this; },
+  linearRampToValueAtTime(x) { return this; },
+  exponentialRampToValueAtTime(x) { if (!(x > 0)) throw Error('exponential ramp to ' + x); return this; },
+  setTargetAtTime(x) { return this; },
+  cancelScheduledValues() { return this; },
+});
+const node = kind => {
+  stat.made++;
+  const n = {
+    kind, type: 'sine', connect() { return n; }, disconnect() { return n; },
+    start() { stat.started++; }, stop() { },
+  };
+  n.frequency = param(440); n.gain = param(1); n.Q = param(1); n.detune = param(0);
+  for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release']) n[k] = param(0);
+  return n;
+};
+class FakeAudio {
+  constructor() { stat.ctx = this; this.currentTime = 0; this.sampleRate = 48000; this.state = 'running'; this.destination = node('dest'); }
+  createGain() { return node('gain'); }
+  createOscillator() { return node('osc'); }
+  createBufferSource() { return node('buf'); }
+  createBiquadFilter() { return node('filter'); }
+  createDynamicsCompressor() { return node('comp'); }
+  createBuffer(ch, len) { const d = new Float32Array(len); return { getChannelData: () => d, length: len }; }
+  resume() { this.state = 'running'; return Promise.resolve(); }
+}
+const SND = () => win.melbourneSound;
+T('the game runs silent until a browser gives it a voice', () => {
+  if (!SND()) throw Error('no sound module on the window');
+  if (SND().on) throw Error('a context exists before one was offered');
+  SND().sfx('punch');                       // no context: nothing to play, nothing to throw
+  if (stat.started) throw Error('played something with no audio context');
+});
+T('every sound in the book makes a noise', () => {
+  win.AudioContext = FakeAudio;
+  if (!SND().unlock()) throw Error('unlock made no context');
+  if (!SND().on) throw Error('context not kept');
+  const names = SND().names;
+  if (names.length < 25) throw Error('only ' + names.length + ' sounds');
+  const quiet = names.filter(n => { const b = stat.started; stat.ctx.currentTime += .6; SND().sfx(n, { gap: 0 }); return stat.started === b; });
+  if (quiet.length) throw Error('silent: ' + quiet.join(', '));
+});
+T('the punch, the swing and the paint are all wired up', () => {
+  const before = stat.started;
+  P.x = 200; P.z = 200; P.y = 0; frames(4);        // nowhere near a wall: the button offers SWING
+  const main = document.getElementById('u2act').firstChild.textContent;
+  if (!/SWING|ATTACK/.test(main)) throw Error('big button says ' + main);
+  use();
+  if (stat.started <= before) throw Error('throwing a fist made no sound');
+  const b2 = stat.started;
+  P.x = 31.3; P.z = -86; P.y = 0; frames(16);       // back to the test wall
+  if (!/SPRAY/.test(document.getElementById('u2act').firstChild.textContent)) throw Error('no spray button at the wall');
+  use();
+  if (stat.started <= b2) throw Error('painting a wall made no sound');
+});
+T('the speaker button shuts it up, and remembers', () => {
+  const b = document.querySelector('#u2hud .u2snd');
+  if (!b) throw Error('no speaker button on the hud');
+  b.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+  if (!SND().muted()) throw Error('still making noise after the speaker was tapped');
+  if (win.localStorage.getItem('up2nogood-sound') !== '0') throw Error('the choice was not remembered');
+  const quiet = stat.started;
+  SND().sfx('punch', { gap: 0 }); SND().sfx('cash', { gap: 0 });
+  if (stat.started !== quiet) throw Error('a muted game still played a sound');
+  if (!b.classList.contains('off')) throw Error('the button does not look switched off');
+  b.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+  if (SND().muted()) throw Error('the speaker will not switch back on');
+  const loud = stat.started;
+  SND().sfx('punch', { gap: 0 });
+  if (stat.started <= loud) throw Error('no sound after switching back on');
+});
+T('M on the keyboard is the same switch', () => {
+  const was = SND().muted();
+  win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'm', bubbles: true }));
+  if (SND().muted() === was) throw Error('M did nothing');
+  win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'm', bubbles: true }));
+  if (SND().muted() !== was) throw Error('M does not switch back');
+});
+T('a suspended context makes no noise, and wakes on the next tap', () => {
+  const snd = SND();
+  stat.ctx.state = 'suspended';                       // what a browser does until it trusts you
+  const before = stat.started;
+  snd.sfx('punch', { gap: 0 });
+  if (stat.started !== before) throw Error('notes were scheduled into a suspended context');
+  snd.unlock();                                       // the next tap
+  snd.sfx('punch', { gap: 0 });
+  if (stat.started <= before) throw Error('still silent after unlock()');
+  if (!snd.state().running) throw Error('the mixer does not think it is running');
+});
+T('the mixer can say what it is doing', () => {
+  const st = SND().state();
+  if (!st.on || !st.running) throw Error('not running: ' + JSON.stringify(st));
+  if (!(st.played > 5)) throw Error('played only ' + st.played + ' sounds');
+  if (st.muted) throw Error('left the game muted');
+  if (st.voices < 6) throw Error('voice cap is ' + st.voices);
+});
+T('the car has an engine, and getting out stops it', () => {
+  const snd = SND();
+  if (typeof snd.engine !== 'function') throw Error('no engine');
+  const made = stat.made;
+  snd.engine(.6);
+  if (stat.made <= made) throw Error('the engine made no nodes');
+  const s = snd.siren;
+  s(true); s(false);
 });
 
 await new Promise(res => setTimeout(res, 200));

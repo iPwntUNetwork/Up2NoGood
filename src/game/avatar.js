@@ -312,7 +312,9 @@ export function buildAvatar(scene) {
   const A = {
     root, chest, torso, head, cap, arms, legs,
     outfit: ['Old Souls cap', 'Burberry BE4291 sunglasses', 'skull bandana', 'Ralph Lauren Polo hoody', 'Nautica shorts', 'Off-White 3.0s'],
-    t: 0, ph: 0, visible: false,
+    t: 0, ph: 0, visible: false, punchT: 1e9,
+    /* a thrown punch: the arms snap out and come back over a third of a second */
+    punch() { A.punchT = 0; },
     update(dt, P, mode, pose) {
       A.t += dt;
       const riding_ = mode === 'ride' && !!pose;
@@ -350,6 +352,7 @@ export function buildAvatar(scene) {
       }
 
       /* ---------- on foot ---------- */
+      A.punchT = Math.min(9, A.punchT + dt);
       if (A.mode === 'ride') {                        // undo the ride pose
         root.rotation.z = root.rotation.x = 0;
         chest.rotation.x = chest.rotation.z = 0;
@@ -368,6 +371,13 @@ export function buildAvatar(scene) {
         arms[i].rotation.x = -s * d * amp * .82;
         arms[i].rotation.z = d * (.05 + Math.sin(A.t * 1.1 + i) * .012);
       }
+      /* throwing one: the right arm drives forward and the shoulder turns into it */
+      if (A.punchT < .3) {
+        const k = Math.sin(Math.min(1, A.punchT / .3) * Math.PI);
+        arms[1].rotation.x = -1.35 * k; arms[1].rotation.z = .18 * k;
+        arms[0].rotation.x = .35 * k;
+        chest.rotation.y = -.30 * k;
+      } else if (chest.rotation.y) chest.rotation.y = 0;
       chest.rotation.x = walk * .10 + Math.sin(A.t * 1.5) * .008;
       chest.rotation.z = s * .028 * walk;
       head.rotation.x = -walk * .06 + Math.sin(A.t * 1.2) * .01;

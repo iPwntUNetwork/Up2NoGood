@@ -73,11 +73,12 @@ function trisOfObject(obj, list) {
   return list;
 }
 /* the Fig class is raw arrays, no three geometry */
-function trisOfFig(f, list) {
+function trisOfFig(f, list, slots) {
+  const slotOf = k => (slots && slots[f.a[k * 2]]) || [1, 1, 1];
   for (let i = 0; i < f.i.length; i += 3) {
     const A = f.i[i], B = f.i[i + 1], C = f.i[i + 2];
     const p = k => [f.p[k * 3], f.p[k * 3 + 1], f.p[k * 3 + 2]];
-    const c = [0, 1, 2].map(k => (f.c[A * 3 + k] + f.c[B * 3 + k] + f.c[C * 3 + k]) / 3);
+    const c = [0, 1, 2].map(k => (f.c[A * 3 + k] * slotOf(A)[k] + f.c[B * 3 + k] * slotOf(B)[k] + f.c[C * 3 + k] * slotOf(C)[k]) / 3);
     list.push([p(A), p(B), p(C), c]);
   }
   return list;
@@ -141,6 +142,20 @@ for (const [fn, type, yaw, lean] of [['/tmp/ride_bike.json', 'bike', Math.PI / 2
     fs.writeFileSync(fn, JSON.stringify(tris));
     console.log(fn, tris.length, 'L', L.toFixed(2), 'W', W.toFixed(2), 'H', box.y[1].toFixed(2));
   }
+}
+
+/* ---------- the police ---------- */
+{
+  const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+  const list = [];
+  for (const [look, slots, dx] of [[M.COP_LOOK, ['#f0c9a4', '#2b3d6d', '#1b2745', '#2a1d16', '#141d33', '#ffffff'], -0.7],
+                                   [M.PSO_LOOK, ['#c68d62', '#2b3d6d', '#1b2745', '#16161a', '#141d33', '#ffffff'], 0.7]]) {
+    const f = M.figureOf(look, 0);
+    for (let i = 0; i < f.p.length / 3; i++) f.p[i * 3] += dx;
+    trisOfFig(f, list, slots.map(hex));
+  }
+  fs.writeFileSync('/tmp/cop.json', JSON.stringify(list));
+  console.log('police', list.length);
 }
 
 /* ---------- pedestrians ---------- */

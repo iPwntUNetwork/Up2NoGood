@@ -56,7 +56,7 @@ const mk = {
   arms(f, o) { const m = o.fem ? .86 : 1, sx = o.fem ? .178 : .205; for (const s of [-1, 1]) { const L = s < 0 ? 3 : 4, R = [[.885, .262, .012, .024, .021], [.93, .26, .008, .0255, .024], [1.02, .253, .002, .035, .036], [1.1, .245, -.004, .038, .04], [1.16, .238, -.006, .041, .043], [1.26, .226, -.006, .047, .051], [1.35, .213, -.007, .054, .059], [1.4, .2, -.009, .05, .057], [1.432, .178, -.011, .026, .034]].map(([y, x, z, a, b]) => [y, s * (x - .205 + sx), z, a * m, b * m]);
       const cl = o.sleeve === 'short' ? 1.2 : o.sleeve === 'none' ? 9 : .915; f.loft(R, 10, () => [0], L); if (cl < 5) f.loft([[cl, ...(o.sleeve === 'short' ? [s * (.232 - .205 + sx), -.006, .054 * m, .059 * m] : [s * (.26 - .205 + sx), .008, .031, .031])], ...R.filter(r => r[0] > cl + .02).map(([y, x, z, a, b]) => [y, x, z, a + .0095, b + .0095])], 12, (t, y) => [1, y < cl + .04 ? '#cccccc' : '#ffffff'], L);
       const hx = s * (.264 - .205 + sx), k = m; f.loft([[.775, hx - s * .012, .03, .01 * k, .016 * k], [.8, hx - s * .006, .027, .0135 * k, .029 * k], [.83, hx, .022, .0165 * k, .036 * k], [.865, hx, .015, .018 * k, .032 * k], [.895, hx, .011, .021 * k, .021 * k]], 8, (t, y) => [0, y < .81 ? '#eedbd2' : '#ffffff'], L); if (!f.lo) f.loft([[.81, hx - s * .012, .063, .007, .009], [.835, hx - s * .008, .058, .0095, .011], [.865, hx - s * .003, .038, .009, .012]], 6, () => [0, '#f4e4dc'], L);
-      if (o.watch && s < 0 && !f.lo) f.loft([[.915, hx, .01, .029, .028], [.94, hx, .008, .03, .029]], 8, t => [5, Math.abs(t) > 60 && Math.abs(t) < 120 ? '#dfe6e8' : '#26282b'], L); if (s > 0) { f.box(hx - .005, .795, .05, .064, .128, .009, 6, '#17191c', L); f.box(hx - .005, .795, .0552, .056, .115, .002, 6, '#9fd0e8', L); } } },
+      if (o.watch && s < 0 && !f.lo) f.loft([[.915, hx, .01, .029, .028], [.94, hx, .008, .03, .029]], 8, t => [5, Math.abs(t) > 60 && Math.abs(t) < 120 ? '#dfe6e8' : '#26282b'], L); if (s > 0 && o.phone !== 0) { f.box(hx - .005, .795, .05, .064, .128, .009, 6, '#17191c', L); f.box(hx - .005, .795, .0552, .056, .115, .002, 6, '#9fd0e8', L); } } },
   pack(f, c = '#ffffff') { f.loft([[.98, 0, -.185, .118, .06], [1.0, 0, -.19, .135, .078], [1.18, 0, -.192, .14, .085], [1.33, 0, -.182, .13, .074], [1.4, 0, -.165, .095, .05], [1.41, 0, -.16, .03, .02]], 14, (t, y) => [4, y > 1.32 ? '#d8d8d8' : Math.abs(t) > 160 ? '#ececec' : c], 0, 3); f.loft([[1.02, 0, -.262, .085, .02], [1.05, 0, -.268, .095, .03], [1.16, 0, -.27, .095, .03], [1.18, 0, -.262, .088, .02]], 10, (t, y) => [4, y > 1.14 ? '#9a9a9a' : '#cfcfcf'], 0, 3.4); if (!f.lo) for (const s of [-1, 1]) f.strap([[[s * .105, 1.4, -.14], [0, 1, 0]], [[s * .108, 1.448, -.02], [0, 1, 0]], [[s * .108, 1.415, .072], [0, .6, .8]], [[s * .112, 1.32, .126], [0, .1, 1]], [[s * .118, 1.16, .126], [0, 0, 1]], [[s * .15, 1.06, .06], [s * .7, 0, .7]]], .019, 4, '#a8a8a8'); },
   tote(f, s = 1, x = .225) { f.loft([[.62, s * x, -.01, .035, .15], [.64, s * x, -.01, .045, .16], [.9, s * x, -.01, .035, .165], [.905, s * x, -.01, .02, .15]], 12, (t, y) => [4, y > .88 ? '#c9c9c9' : '#ffffff'], 0, 4); if (!f.lo) for (const z of [-.07, .05]) f.strap([[[s * x, .9, z], [s, 0, 0]], [[s * (x - .03), 1.2, z * .7], [s, .1, 0]], [[s * .155, 1.44, z * .3], [0, 1, 0]]], .011, 4, '#b5b5b5'); },
   brief(f) { const x = .264; f.box(x, .62, .03, .075, .25, .36, 5, '#3b2a20', 4); f.box(x, .7, .03, .079, .012, .362, 5, '#251a14', 4); f.box(x, .765, .03, .018, .035, .1, 5, '#251a14', 4); for (const z of [-.08, .14]) f.box(x + .037, .69, z, .008, .03, .02, 5, '#c9a65a', 4); },
@@ -76,14 +76,10 @@ export const CAST = [
   f => { const o = { legs: 'long', sleeve: 'short', hivis: 1, collar: 1, belt: 1, cap: 1, shoe: '#4a3524', sole: '#d8cbb4', beard: 1 }; mk.legs(f, o); mk.torso(f, o); mk.arms(f, o); head(f, o); mk.tote(f, -1, .24); },
   f => { const o = { fem: 1, legs: 'long', slim: 1, sleeve: 'long', open: 1, inner: '#e7e2d6', scarf: 1, hair: 'bun', glasses: 1, long: 1, belt: 1, shoe: '#463c36', sole: '#2a2320', dress: 1 }; mk.legs(f, o); mk.torso(f, o); mk.arms(f, o); head(f, o); mk.tote(f, 1, .23); }
 ];
-/* one light figure as raw arrays, for people who stand still inside the stations */
-export const figure = (t, lo = 1) => { const f = new Fig(lo); CAST[t](f); return f; };
-export function buildPeople(scene, count = 74) {
-  const r = rng(2024), pick = a => a[r() * a.length | 0]; const SK = ['#f0c9a4', '#d9a47a', '#a8704a', '#7a4b32', '#f3d3b5', '#c68d62'], HR = ['#2a1d16', '#5b3a22', '#b98d4e', '#16161a', '#7a4128', '#8f8d8a'];
-  const TP = [["#e4ddcc","#2f6f8f","#b9473c","#3a3f4a","#5d8a72"], ["#b98a5e","#4a5a72","#7d8a5e","#2b2d33","#a8574a"], ["#2c3546","#3c3f45","#5a5348","#1f2733"], ["#d9574a","#e8b23c","#4a78a8","#6f9c7c","#d98aa0"], ["#8a8f96","#2f3d5c","#5b2f38","#3f5a4a","#c9c4b8"], ["#e58aa0","#26282d","#58a6a8","#e9e6df","#8b5fa0"], ["#2f5d7c","#b9473c","#3f7a5e","#26364f"], ["#e4ddcc","#8fa6b8","#6b5a78","#c9a27c"], ["#a9c4d6","#e9e6df","#d9b48a","#7a9f8c"], ["#f0cf24","#8f9aa3","#2f3d5c","#d9d2c4"], ["#6b5a48","#8c8375","#2c3546"], ["#e4ddcc","#2f6f8f","#b9473c","#3a3f4a","#5d8a72"]];
-  const BT = [["#33475f","#4b6484","#2a2d35"], ["#3a4f6b","#24262b","#6a7f98"], ["#2c3546","#3c3f45","#5a5348","#1f2733"], ["#d9d2c4"], ["#3a3d42","#8a7a5c","#54606a"], ["#24262b","#3a4668","#4a3a55"], ["#b9a57e","#5a6a78","#8d8572"], ["#33323c","#4a5a6a","#6b4a44"], ["#7b6a52","#39455a","#a3967c"], ["#38495e","#2a2d35","#54606a"], ["#2c2a2e","#4a3f36"], ["#33475f","#4b6484","#2a2d35"]], AC = [["#4a5a4a","#2b3a55","#8a3f32","#2a2c30"], ["#7a4a2c","#e2d8c0","#2a2c30"], ["#3b2a20"], ["#c79a5c","#e9e2d2","#a8473c"], ["#1f2a44","#b03a34","#2a2c30"], ["#58a6a8"], ["#e6d9b8","#d8cdb0"], ["#7d8fae","#b98a94","#3f5a62","#d8c6a8"], ["#ffffff"], ["#f0cf24","#e6e9e6","#bfa81c"], ["#b04a3a","#e6d9b8","#3a3a44"], ["#4a5a4a","#2b3a55","#8a3f32","#2a2c30"]];
-  /* a look with no row of its own still gets clothes rather than a crash */
-  const row = (T, t) => T[t % T.length], looks = [], tint = c => col(c); for (let k = 0; k < count; k++) { const t = (k * 5 + (k / 9 | 0)) % CAST.length; const L = { t, s: tint(pick(SK)), p: tint(pick(row(TP, t))), b: tint(pick(row(BT, t))), h: tint(pick(HR)), a: tint(pick(row(AC, t))) }; if (t === 2) L.b = L.p; looks.push(L); }
+/* the crowd material: one shader that bends knees and elbows from per-instance attributes */
+let CROWD = null;
+export function crowdMat() {
+  if (CROWD) return CROWD;
   const M = stdMat({ roughness: .78 }); M.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aP;attribute vec3 aC,iS,iT,iB,iH,iC;attribute vec3 iA;varying vec3 vP;mat2 rt(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}').replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
     float l=aP.y,sd=(l<1.5||(l>2.5&&l<3.5))?1.:-1.,sw=sin(iA.x)*iA.y*sd;bool leg=l>.5&&l<2.5,arm=l>2.5&&l<4.5;float hold=arm&&l>3.5?iA.z:0.;
     float a1=leg?sw*.52:arm?mix(-sw*.42,-.42,hold):0.,pv=leg?.9:1.38;float jt=leg?.46:1.11,lo=(leg||arm)?1.-smoothstep(jt-.06,jt+.06,position.y):0.;
@@ -92,6 +88,56 @@ export function buildPeople(scene, count = 74) {
     if(l>4.5){float k=clamp((.95-position.y)*1.5,0.,1.);transformed.z+=-sin(iA.x)*iA.y*sign(position.x)*smoothstep(0.,.08,abs(position.x))*k*.13*-1.;transformed.x*=1.+iA.y*k*.05;}
     if(l<.5||l>2.5){float tw=sin(iA.x)*iA.y*.07*smoothstep(.95,1.3,position.y)*(1.-smoothstep(1.44,1.52,position.y));transformed.xz=rt(tw)*transformed.xz;}
     transformed.y+=(abs(cos(iA.x))*.03-.022)*iA.y;if(aP.x>5.5&&hold<.5)transformed*=0.;`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <color_fragment>', 'diffuseColor.rgb*=vP;'); };
+  return (CROWD = M);
+}
+
+/* ---------- a piece of crowd, for figures that are not pedestrians ----------
+   The police are drawn with the same rig and the same walk as everybody else, so they look like
+   people. A handful of them share one instanced mesh. */
+export const COP_LOOK = f => {
+  const o = { legs: 'long', sleeve: 'long', collar: 1, belt: 1, cap: 1, tuck: 1, phone: 0, shoe: '#15181c', sole: '#0b0d0f' };
+  mk.legs(f, o); mk.torso(f, o); mk.arms(f, o); head(f, o);
+};
+export const PSO_LOOK = f => {                      // protective services officer: hi-vis over navy
+  const o = { legs: 'long', sleeve: 'long', collar: 1, belt: 1, cap: 1, tuck: 1, phone: 0, hivis: 1, shoe: '#15181c', sole: '#0b0d0f' };
+  mk.legs(f, o); mk.torso(f, o); mk.arms(f, o); head(f, o);
+};
+
+export function crowdPiece(look, cap = 8, lo = 0) {
+  const f = new Fig(lo); look(f);
+  const g = f.geo();
+  const NAMES = [['iS', 's'], ['iT', 'p'], ['iB', 'b'], ['iH', 'h'], ['iC', 'a']];
+  for (const [k] of NAMES) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
+  g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
+  const m = new THREE.InstancedMesh(g, crowdMat(), cap);
+  m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.count = 0;
+  return m;
+}
+/* put one figure at i: colours by slot, phase and stride for the walk */
+const PM4 = new THREE.Matrix4(), PQ = new THREE.Quaternion(), PV = new THREE.Vector3(), PS = new THREE.Vector3(), PE = new THREE.Euler(0, 0, 0, 'YXZ');
+export function pieceSet(m, i, x, y, z, yaw, cols, phase, amp = .8, hold = 0, pitch = 0) {
+  PM4.compose(PV.set(x, y, z), PQ.setFromEuler(PE.set(pitch, yaw, 0)), PS.setScalar(1));
+  m.setMatrixAt(i, PM4);
+  const g = m.geometry.attributes;
+  for (const [at, key] of [['iS', 's'], ['iT', 'p'], ['iB', 'b'], ['iH', 'h'], ['iC', 'a']]) { const v = cols[key] || cols.p; g[at].setXYZ(i, v.r, v.g, v.b); }
+  g.iA.setXYZ(i, phase, amp, hold);
+}
+export function pieceDone(m, n) {
+  m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true;
+  for (const a of ['iS', 'iT', 'iB', 'iH', 'iC', 'iA']) m.geometry.attributes[a].needsUpdate = true;
+}
+
+/* one light figure as raw arrays, for people who stand still inside the stations */
+export const figure = (t, lo = 1) => { const f = new Fig(lo); CAST[t](f); return f; };
+/* the same, for a look that is not in the cast: the police, for the offline renders */
+export const figureOf = (look, lo = 0) => { const f = new Fig(lo); look(f); return f; };
+export function buildPeople(scene, count = 74) {
+  const r = rng(2024), pick = a => a[r() * a.length | 0]; const SK = ['#f0c9a4', '#d9a47a', '#a8704a', '#7a4b32', '#f3d3b5', '#c68d62'], HR = ['#2a1d16', '#5b3a22', '#b98d4e', '#16161a', '#7a4128', '#8f8d8a'];
+  const TP = [["#e4ddcc","#2f6f8f","#b9473c","#3a3f4a","#5d8a72"], ["#b98a5e","#4a5a72","#7d8a5e","#2b2d33","#a8574a"], ["#2c3546","#3c3f45","#5a5348","#1f2733"], ["#d9574a","#e8b23c","#4a78a8","#6f9c7c","#d98aa0"], ["#8a8f96","#2f3d5c","#5b2f38","#3f5a4a","#c9c4b8"], ["#e58aa0","#26282d","#58a6a8","#e9e6df","#8b5fa0"], ["#2f5d7c","#b9473c","#3f7a5e","#26364f"], ["#e4ddcc","#8fa6b8","#6b5a78","#c9a27c"], ["#a9c4d6","#e9e6df","#d9b48a","#7a9f8c"], ["#f0cf24","#8f9aa3","#2f3d5c","#d9d2c4"], ["#6b5a48","#8c8375","#2c3546"], ["#e4ddcc","#2f6f8f","#b9473c","#3a3f4a","#5d8a72"]];
+  const BT = [["#33475f","#4b6484","#2a2d35"], ["#3a4f6b","#24262b","#6a7f98"], ["#2c3546","#3c3f45","#5a5348","#1f2733"], ["#d9d2c4"], ["#3a3d42","#8a7a5c","#54606a"], ["#24262b","#3a4668","#4a3a55"], ["#b9a57e","#5a6a78","#8d8572"], ["#33323c","#4a5a6a","#6b4a44"], ["#7b6a52","#39455a","#a3967c"], ["#38495e","#2a2d35","#54606a"], ["#2c2a2e","#4a3f36"], ["#33475f","#4b6484","#2a2d35"]], AC = [["#4a5a4a","#2b3a55","#8a3f32","#2a2c30"], ["#7a4a2c","#e2d8c0","#2a2c30"], ["#3b2a20"], ["#c79a5c","#e9e2d2","#a8473c"], ["#1f2a44","#b03a34","#2a2c30"], ["#58a6a8"], ["#e6d9b8","#d8cdb0"], ["#7d8fae","#b98a94","#3f5a62","#d8c6a8"], ["#ffffff"], ["#f0cf24","#e6e9e6","#bfa81c"], ["#b04a3a","#e6d9b8","#3a3a44"], ["#4a5a4a","#2b3a55","#8a3f32","#2a2c30"]];
+  /* a look with no row of its own still gets clothes rather than a crash */
+  const row = (T, t) => T[t % T.length], looks = [], tint = c => col(c); for (let k = 0; k < count; k++) { const t = (k * 5 + (k / 9 | 0)) % CAST.length; const L = { t, s: tint(pick(SK)), p: tint(pick(row(TP, t))), b: tint(pick(row(BT, t))), h: tint(pick(HR)), a: tint(pick(row(AC, t))) }; if (t === 2) L.b = L.p; looks.push(L); }
+  const M = crowdMat();
   const NAMES = [['iS', 's'], ['iT', 'p'], ['iB', 'b'], ['iH', 'h'], ['iC', 'a']]; const kinds = CAST.map((fn, t) => [0, 1].map(lo => { const f = new Fig(lo); fn(f); const g = f.geo(), n = looks.filter(l => l.t === t).length; for (const [k] of NAMES) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); const m = new THREE.InstancedMesh(g, M, n); m.name = 'pedestrians:' + t + (lo ? ':far' : ''); m.frustumCulled = false; m.receiveShadow = true; m.count = 0; scene.add(m); return m; }));
   const sg = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c; })()); const sh = new THREE.InstancedMesh(new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: sg, transparent: true, depthWrite: false, color: 0x0c1420, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), count); sh.frustumCulled = false; sh.renderOrder = 2; sh.name = 'pedestrian_shadows'; scene.add(sh);
   /* walk graph = OSM footways, crossings and laneways, plus platform lines */

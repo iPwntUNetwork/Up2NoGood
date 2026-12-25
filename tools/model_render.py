@@ -99,6 +99,13 @@ def hatch():
     car('/tmp/car_hatch.json', '/tmp/hatch.png')
 
 
+def police():
+    V, C = load('/tmp/cop.json')
+    W, H = 560, 700
+    views = [shot(V, C, 0, (0, .95, 0), 7.4, 32, W, H), shot(V, C, 205, (0, .95, 0), 7.4, 32, W, H)]
+    sheet(views, '/tmp/police.png')
+
+
 def person():
     V, C = load('/tmp/person.json')
     W, H = 520, 620

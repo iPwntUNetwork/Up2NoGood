@@ -3,6 +3,7 @@
    the same thing on it and nothing has to be stored. Walk over one to pick it up. */
 import { THREE, Batch, MAT, th, phys } from '../core.js';
 import { LITE } from '../quality.js';
+import { sfx } from '../audio.js';
 import { S, toast, money, paint, blink } from './state.js';
 
 export const CAN_COLOURS = ['#e2452f', '#2b7fd4', '#f0c419', '#3fbf6a', '#b45ce0', '#f2f2f0'];
@@ -114,7 +115,8 @@ export function updateItems(P, dt, t) {
     if (S.health <= 0) continue;
     if (Math.hypot(P.x - p.x, P.z - p.z) < 1.7 && Math.abs(P.y - p.y) < 2.2) {
       const it = ITEMS[p.kind], said = it.take(p.amount);
-      if (p.kind === 'cash') blink(); 
+      sfx(p.kind === 'cash' ? 'cash' : 'pickup');
+      if (p.kind === 'cash') blink();
       toast(`${it.name} — ${said}`, 1700);
       paint(); dead.set(k, Date.now()); hide(p); alive.delete(k); picked++;
     }

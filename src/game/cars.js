@@ -9,6 +9,7 @@
 import { THREE, Batch, MAT, th, phys, shade } from '../core.js';
 import { LITE } from '../quality.js';
 import { toast, blink } from './state.js';
+import { sfx, engine } from '../audio.js';
 import { charge, nearestCopDist } from './police.js';
 import { PARKED } from '../props.js';
 
@@ -365,6 +366,7 @@ function mountCar(colour, kind, x, z, heading, P) {
   scene.add(car.g);
   me = car;
   if (P) { P.x = x; P.z = z; P.y = car.y; P.yaw = heading + Math.PI / 2; P.vx = P.vz = 0; P.u = 0; }
+  sfx('carDoor'); sfx('carStart', { at: .18 });
   toast('In the ' + (van ? 'van' : 'car') + '. Forward to go, the button to get out.', 3000);
   return car;
 }
@@ -431,6 +433,8 @@ export function driveCar(world, P, K, dt) {
   me.g.position.set(me.x, me.y + KH, me.z);
   me.g.rotation.set(0, -me.heading, 0);
   for (const w of me.wheels) w.rotation.z = -me.travel / spec.wheelRadius;
+  /* the engine note follows the road speed; a bump into a wall drops it away for a moment */
+  engine(Math.min(1, Math.abs(me.v) / Math.max(1, spec.top)));
   P.run = 0; P.vx = Math.cos(me.heading) * me.v; P.vz = Math.sin(me.heading) * me.v;
 }
 export function exitCar(P) {
@@ -440,6 +444,7 @@ export function exitCar(P) {
   me = null;
   /* step out to the driver's side so you are not standing in the middle of it */
   try { P.x = c.x - Math.sin(c.heading) * 1.5; P.z = c.z + Math.cos(c.heading) * 1.5; phys.resolve(P, .38, P.y); } catch (e) { }
+  engine(-1); sfx('carDoor');
   toast('You leave the ' + (c.van ? 'van' : 'car') + ' here. The button gets you back in.', 2200);
   return true;
 }

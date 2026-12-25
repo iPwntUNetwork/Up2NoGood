@@ -5,6 +5,7 @@
    once every couple of minutes. */
 import { S, toast, money, paint, blink } from './state.js';
 import { charge, nearestCopDist } from './police.js';
+import { sfx } from '../audio.js';
 
 let clock = 0;
 const COOL = 110;                 // seconds before the same person has anything again
@@ -42,9 +43,9 @@ function flee(p) {
 }
 
 export function holdUp(world, hit, P) {
-  if (!hit || !hit.person) { toast('Nobody close enough.', 1500); return false; }
+  if (!hit || !hit.person) { toast('Nobody close enough.', 1500); sfx('deny'); return false; }
   const p = hit.person, armed = !!S.weapon;
-  if (p.__robbed && clock - p.__robbed < COOL) { toast('They already handed everything over. Nothing left.', 1900); return false; }
+  if (p.__robbed && clock - p.__robbed < COOL) { toast('They already handed everything over. Nothing left.', 1900); sfx('deny'); return false; }
   p.__robbed = clock; p.__still0 = p.still || 0;
   const amount = armed ? 18 + Math.round(Math.random() * 110) : 4 + Math.round(Math.random() * 24);
   S.cash += amount;
@@ -52,6 +53,7 @@ export function holdUp(world, hit, P) {
   S.rep = Math.max(0, S.rep - repLoss);
   flee(p);
   paint(); blink(70);
+  sfx(armed ? 'hit' : 'punch'); sfx('cash', { at: .28, vol: .9 });
   toast((armed ? 'Held up' : 'Shoved') + ' a local for ' + money(amount) + '. Rep -' + repLoss + '. They bolted.', 2600);
   try {
     if (armed) charge(1, 'Somebody always sees a hold-up.');
