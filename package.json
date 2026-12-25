@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "scripts": {
     "build": "node tools/build.mjs",
-    "test:game": "node tools/game_test.mjs"
+    "test:game": "node tools/game_test.mjs",
+    "test:cross": "node tools/cross_dump.mjs --check"
   },
   "keywords": [],
   "author": "",

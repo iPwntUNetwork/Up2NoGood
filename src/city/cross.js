@@ -34,16 +34,53 @@ export function initCross(city, scene) {
     /* seats, bins and hanging signs down the spine */
     const b = bbox(p); for (let z = Math.max(b[2], -466) + 9; z < Math.min(b[3], -232) - 6; z += 19) { let x0 = 1e9, x1 = -1e9; for (let x = b[0]; x < b[1]; x += .5) if (inRing(p, x, z)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); } if (x1 - x0 < 5 || X.st.some(s => Math.abs((s[1] + s[4]) / 2 - z) < 13 && Math.abs((s[0] + s[3]) / 2 - (x0 + x1) / 2) < 7)) continue; const x = lerp(x0, x1, .5) + (x1 - x0 > 7 ? 1.5 : 1.1) * (Math.round(z / 19) % 2 ? 1 : -1); B.box(x, X.py + .42, z, .5, .07, 2.4, '#2d6fb0'); B.box(x, X.py, z - .8, .4, .42, .1, DK); B.box(x, X.py, z + .8, .4, .42, .1, DK); B.box(x + .02, X.py + .5, z, .07, .5, 2.4, '#2d6fb0'); phys.ring([[x - .3, z - 1.2], [x + .3, z - 1.2], [x + .3, z + 1.2], [x - .3, z + 1.2]], X.py - .2, X.py + 1, false); if (r() < .6) { B.cyl(x, X.py, z + 3, .28, .95, '#355e45', 8); phys.post(x, z + 3, .3, X.py - .2, X.py + 1); } }
   }
+  /* ---- the platform lights: long pale tubes hung from the roof on slim cables, the way the shed is lit */
+  for (const p of X.pf) { const b = bbox(p);
+    for (let z = Math.max(b[2], -650) + 15; z < Math.min(b[3], -288) - 8; z += 26) {
+      if (z > -452 && z < -415) continue; let x0 = 1e9, x1 = -1e9;
+      for (let x = b[0]; x < b[1]; x += .5) if (inRing(p, x, z)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+      if (x1 - x0 < 5 || !inRing(p, (x0 + x1) / 2, z)) continue;
+      const cx = (x0 + x1) / 2, y = X.py + 8.6;
+      B.box(cx, y, z, .44, .16, LOW ? 6 : 11, '#fdfbef');
+      B.box(cx - .05, y + .16, z, .1, .04, LOW ? 6 : 11, '#cfd3d4');
+      if (LOW) continue;
+      for (const d of [-4.6, 4.6]) { B.box(cx - .025, y + .16, z + d - .025, .05, 3.3, .05, '#8d9599'); B.box(cx - .11, y + 3.46, z + d - .11, .22, .06, .22, '#8d9599'); }
+    } }
   /* ---- raised concourses */
-  const deck = (p, y, C) => { B.flat(p, y, C, 21); B.flat(p, y - .7, '#d3d6d6', 18, -1); B.skirt(p, y - .7, y, '#b7bcbf'); phys.deck(p, y); };
+  /* the floor a concourse is walked on: stone tiles laid in a grid, and the lit ceiling panels underneath */
+  const tiles = (p, y, S = 3.2) => {
+    const b = bbox(p), K = ['#cac8c3', '#c3c1bb', '#c6c4be', '#c0beb8'], on = (x, z) => inRing(p, x, z), e = .06;
+    for (let x = Math.floor(b[0] / S) * S; x < b[1]; x += S) for (let z = Math.floor(b[2] / S) * S; z < b[3]; z += S) {
+      if (!(on(x + e, z + e) && on(x + S - e, z + e) && on(x + e, z + S - e) && on(x + S - e, z + S - e))) continue;
+      B.flat([[x, z], [x + S, z], [x + S, z + S], [x, z + S]], y + .008, K[Math.abs((x / S | 0) * 3 + (z / S | 0) * 5) & 3], 20);
+    }
+  };
+  const ceiling = (p, y) => {
+    const b = bbox(p), S = 6.4;
+    for (let x = Math.floor(b[0] / S) * S; x < b[1]; x += S) for (let z = Math.floor(b[2] / S) * S; z < b[3]; z += S) for (const t of [.16, .66]) {
+      const z0 = z + S * t, x0 = x + .75, x1 = x + S - .75;
+      if (x1 - x0 < 1 || !inRing(p, (x0 + x1) / 2, z0 + .32)) continue;
+      B.flat([[x0, z0], [x1, z0], [x1, z0 + .64], [x0, z0 + .64]], y - .014, '#fffdf2', 18, -1);
+    }
+  };
+  const deck = (p, y, C) => { B.flat(p, y, C, 21); B.flat(p, y - .7, '#d3d6d6', 18, -1); B.skirt(p, y - .7, y, '#b7bcbf'); phys.deck(p, y); if (!LOW) { tiles(p, y); ceiling(p, y - .7); } };
   deck(X.conc, X.cy, '#c4c3bf'); deck(X.br1, X.by, '#bdbdb9'); deck(X.ld, 3.5, '#bdbdb9');
+  /* the floor of the hall you walk into: stone tiles laid on the ground under the roof, following what the
+     ground does, so the way in reads as a room instead of a footpath */
+  if (!LOW) { const X0 = -1347.4, X1 = -1326.6, Z0 = -451, Z1 = -233, S2 = 3.2, K = ['#c4c2bd', '#bdbbb5', '#c1bfb9', '#b8b6b0'];
+    for (let x = X0; x < X1; x += S2) for (let z = Z0; z < Z1; z += S2) {
+      const e = .07, x1 = Math.min(x + S2, X1), z1 = Math.min(z + S2, Z1), g = (a2, b2) => gth(a2, b2) + .06;
+      B.q([x + e, g(x + e, z + e), z + e], [x + e, g(x + e, z1 - e), z1 - e], [x1 - e, g(x1 - e, z1 - e), z1 - e], [x1 - e, g(x1 - e, z + e), z + e], K[Math.abs((x / S2 | 0) * 3 + (z / S2 | 0) * 5) & 3], 20);
+    } }
   const rail = (a, b, y) => { G.q([a[0], y + .05, a[1]], [b[0], y + .05, b[1]], [b[0], y + 1.1, b[1]], [a[0], y + 1.1, a[1]], '#bfe3ea'); B.beam([a[0], y + 1.12, a[1]], [b[0], y + 1.12, b[1]], .07, '#8d9599'); phys.seg(a[0], a[1], b[0], b[1], y - .6, y + 1.2, false); };
   const open = [[-1447.5, -1424.5, -223.5, -219]];
   for (const [p, y] of [[X.conc, X.cy], [X.br1, X.by], [X.ld, 3.5]]) for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / .6)); let s = null; for (let k = 0; k <= n; k++) { const t = (k + .5) / n, x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t), f = k < n && !open.some(o => x > o[0] && x < o[1] && z > o[2] && z < o[3]) && !X.st.some(q => { for (const [ex, ez, ey] of [[q[0], q[1], q[2]], [q[3], q[4], q[5]]]) if (Math.abs(ey - y) < .1) { const l = Math.hypot(q[3] - q[0], q[4] - q[1]), ux = (q[3] - q[0]) / l, uz = (q[4] - q[1]) / l, dx = x - ex, dz = z - ez; if (Math.abs(dx * ux + dz * uz) < 2.2 && Math.abs(-dx * uz + dz * ux) < q[6] / 2 + .05) return true; } return false; }); if (f && s === null) s = k / n; if (!f && s !== null) { rail([lerp(a[0], b[0], s), lerp(a[1], b[1], s)], [lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)], y); s = null; } } }
   /* ---- stairs and escalators. The survey has no stair from Spencer Street up to the Bourke Street bridge, so one is built here:
      it climbs from the concourse floor beside the luggage lockers west to the bridge's east end, and is walkable like the surveyed ones */
   const SPZ = -425.4, SPY = gth(-1336, SPZ) + .02, SPST = [[-1336, SPZ, SPY, -1348, SPZ, X.by, 3.6, 0]];
-  for (const [ax, az, ya, bx, bz, yb, w, kind] of [...X.st, ...SPST]) {
+  /* and an escalator beside that stair, so the way up to the bridge reads as the way it does today */
+  const SPESC = [[-1336.6, SPZ - 4.3, SPY, -1348.4, SPZ - 4.3, X.by, 3.5, 1]];
+  for (const [ax, az, ya, bx, bz, yb, w, kind] of [...X.st, ...SPST, ...SPESC]) {
     const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, fl = kind ? 1.2 : 0, h = w / 2, P = (t, o, y) => [ax + ux * t - uz * o, y, az + uz * t + ux * o], Y = t => lerp(ya, yb, clamp((t - fl) / (L - 2 * fl), 0, 1));
     phys.deck([P(-.4, -h), P(L + .3, -h), P(L + .3, h), P(-.4, h)].map(p => [p[0], p[2]]), (x, z) => Y((x - ax) * ux + (z - az) * uz));
     const run = L - 2 * fl, k = Math.round((ya - yb) / (kind ? .21 : .165)), n = kind ? 3 : 1, lw = kind ? w / n - .3 : w, U = (a, b, c, d, C) => B.q(a, b, c, d, C);
