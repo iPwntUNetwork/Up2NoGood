@@ -1,5 +1,6 @@
 /* What the player owns, and the on-screen furniture: cash, health, what you carry, the
    action button, the message line and the menus. Nothing in here touches the 3D scene. */
+import { SPRINT_KEY } from './run.js';
 const KEY = 'up2nogood-save-v1';
 const F = 'system-ui,-apple-system,Roboto,sans-serif';
 
@@ -150,6 +151,38 @@ export function setActions(list) {
 export const actionAt = i => (i ? extras[i - 1] : mainAction) || null;
 export const getTarget = () => mainAction;
 
+
+/* ---------- the run button ----------
+   It writes K.sh, the same key the keyboard's Shift sets. Hold it and you sprint while it is down;
+   tap it and the sprint stays on until the next tap, so one thumb can steer while you run. */
+export function buildRun(K) {
+  const b = document.createElement('div');
+  b.id = 'u2run'; b.setAttribute('role', 'button'); b.setAttribute('tabindex', '0');
+  b.setAttribute('aria-label', 'Run'); b.innerHTML = '<span>RUN</span>';
+  document.body.appendChild(b);
+  const cs = document.createElement('style');
+  cs.textContent = `#u2run{position:fixed;z-index:4;left:calc(22px + env(safe-area-inset-left));bottom:calc(208px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#5d6f7c,#33424c 62%,#22303a);color:#eaf4f9;font:800 12px ${F};letter-spacing:.05em;border:1px solid rgba(255,255,255,.3);box-shadow:0 3px 12px rgba(0,0,0,.5),inset 0 -2px 6px rgba(0,0,0,.3);cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;transition:transform .08s}
+#u2run.on{background:radial-gradient(circle at 35% 30%,#9ef7a0,#39c46b 62%,#1f7a44);color:#08210f;transform:scale(.94)}
+@media (orientation:portrait){#u2run{left:calc(14px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom))}}
+@media (max-width:420px){#u2run{width:58px;height:58px;font-size:11px}}`;
+  document.head.appendChild(cs);
+  const on = v => { K[SPRINT_KEY] = v ? 1 : 0; b.classList.toggle('on', !!v); };
+  /* hold it and you run; a quick tap latches the run on, and the next tap switches it off,
+     because one thumb cannot hold the button and steer at the same time */
+  let downAt = 0, latched = false;
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    try { b.setPointerCapture(e.pointerId); } catch (x) { }
+    downAt = Date.now();
+    if (latched) { latched = false; on(0); } else on(1);
+  });
+  const release = () => { if (!K[SPRINT_KEY]) return; if (!latched && Date.now() - downAt < 220) { latched = true; return; } on(0); };
+  for (const n of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) b.addEventListener(n, release);
+  b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); on(1); } });
+  b.addEventListener('keyup', e => { if (e.key === 'Enter' || e.key === ' ') on(0); });
+  addEventListener('blur', () => { latched = false; on(0); });
+  return b;
+}
 
 export function toast(text, ms = 2200) {
   if (!el.toast) return;

@@ -11,10 +11,11 @@
    This file joins them up: one button does whatever is nearest. */
 
 import { THREE } from './core.js';
-import { S, load, store, money, buildHud, paint, setActions, toast, closePanel, panelOpen, blink } from './game/state.js';
+import { S, load, store, money, buildHud, buildRun, paint, setActions, toast, closePanel, panelOpen, blink } from './game/state.js';
 import { buildPlaces, updatePlaces, nearby, nearest, shopPanel, savePanel, propPanel, trainPanel, tramPanel, nearTram, pinsFor, PROPS, PLACES } from './game/places.js';
 import { mount, dismount, drive, riding, rideInfo, speedKmh } from './game/ride.js';
-import { buildPolice, updatePolice, charge, setBustHook, clearCops, copCount, copList, bustNow } from './game/police.js';
+import { buildPolice, updatePolice, charge, setBustHook, setHurtHook, clearCops, copCount, copList, bustNow, nearestCop, hitCop } from './game/police.js';
+import { stride } from './game/run.js';
 import { PINS } from './minimap.js';
 import { buildCars, updateCars, nearestStealable, hintFor as carHint, steal, driveCar, exitCar, drivingCar, carSpeed, setHitHook, liveCars, stealing, trafficList } from './game/cars.js';
 import { nearestPerson, holdUp, tickMug, robHint } from './game/mug.js';
@@ -26,8 +27,11 @@ import { buildTags, nearestWall, spray } from './game/tag.js';
 
 let ready = false, w = null, P = null, K = null, world = null;
 let target = null, clock = 0, check = 0, runFor = 0, rentAt = 0, lastY = 1e9, failed = false, lastSig = '';
-let stuckFor = 0, wasX = 0, wasZ = 0;
+let stuckFor = 0, wasX = 0, wasZ = 0, shiftBound = false;
 let held = null, swingT = 1e9, avatar = null;
+
+/* ---------- swinging: a weapon if you have one, a fist either way ---------- */
+function punch() { if (avatar) avatar.punch(); }
 
 /* ---------- a weapon in your hand ---------- */
 function swing() {
@@ -68,6 +72,13 @@ function findActions() {
     run() { dismount(world, P); refreshActions(); } }];
 
   const out = [];
+  /* an officer in your face outranks the scenery, so the punch is the big button: they swing
+     back, and the force notices every time you land one */
+  const cop = nearestCop(P, 2.6);
+  if (cop) out.push({ id: 'cop:' + cop.id, verb: S.weapon ? 'ATTACK' : 'PUNCH',
+    hint: (S.weapon ? 'ATTACK' : 'PUNCH') + ' — a police officer (' + Math.max(1, cop.hp) + ' to put them down, and they swing back)',
+    dist: Math.hypot(cop.x - P.x, cop.z - P.z),
+    run() { swing(); punch(); if (hitCop(P, S.weapon ? 2 : 1, cop.id)) refreshActions(); } });
   const wall = nearestWall(P);
   if (wall) out.push({ id: 'spray:' + wall.id, verb: 'SPRAY', hint: 'SPRAY — this wall (' + wall.w.toFixed(1) + ' m' + (wall.painted ? ', already painted' : ', blank') + ')',
     dist: wall.d || 0, run() { if (spray(world, wall)) { runFor = 0; refreshActions(); } } });
@@ -85,10 +96,13 @@ function findActions() {
   const tram = nearTram(P);
   if (tram) out.push({ id: 'tram:' + tram.name, verb: 'TRAM', hint: 'CATCH A TRAM — ' + tram.name,
     dist: Math.hypot(tram.x - P.x, tram.z - P.z), run() { tramPanel(tram.name); } });
-  /* swinging a weapon is always possible, so it is always a button — it just sinks to the bottom */
-  if (S.weapon) out.push({ id: 'attack', verb: 'ATTACK', hint: 'ATTACK — swing the ' + S.weapon, dist: 60,
-    run() { if (swing()) refreshActions(); } });
-  out.sort((a, b) => a.dist - b.dist);
+  /* a swing is always possible, so it is always a button — it just sinks to the bottom */
+  out.push({ id: 'attack', verb: S.weapon ? 'ATTACK' : 'SWING', hint: S.weapon ? 'ATTACK — swing the ' + S.weapon : 'SWING — throw a fist',
+    dist: 60, run() { swing(); punch(); refreshActions(); } });
+  /* nearest first, but an officer swinging at you outranks the scenery: a cop in reach is the
+     big button, and everything else stacks above it */
+  const top = a => (a.id.startsWith('cop:') ? 0 : 1);
+  out.sort((a, b) => top(a) - top(b) || a.dist - b.dist);
   return out.slice(0, 5);
 }
 
@@ -158,6 +172,13 @@ export function startGame(world_) {
   load();
   try {
     buildHud(act);
+    buildRun(K);
+    if (!shiftBound) {
+      shiftBound = true;
+      const isShift = e => e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight';
+      addEventListener('keydown', e => { if (isShift(e) && !e.ctrlKey && !e.metaKey && !e.altKey) K.sh = 1; });
+      addEventListener('keyup', e => { if (isShift(e)) K.sh = 0; });
+    }
     buildItems(world.scene);
     buildTags(world);
     buildPlaces(world);
@@ -170,6 +191,7 @@ export function startGame(world_) {
     pinsFor(PINS);
     /* out of whatever you were in before the cells, or the car would drag you back off the station step */
     setBustHook(() => { if (drivingCar()) exitCar(P); if (riding()) dismount(world, P); });
+    setHurtHook((n, why) => hurt(n, why));
     paint();
     ready = true;
     toast('Melbourne. Paint walls for cash and rep. Pink poles are paint shops, blue is a train you can catch, green is a place to sleep.', 7000);
@@ -250,4 +272,4 @@ export function updateGame(dt, world_) {
 }
 
 /* handy from the browser console: window.melbourneGame */
-if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, get riding() { return riding(); }, get cops() { return copCount(); }, get copList() { return copList(); }, act, save: () => store(P), places: PLACES, charge, clearCops, bust: bustNow, parked: PARKED, liveParked: liveCars(), get driving() { return drivingCar(); }, get inCar() { return drivingCar(); }, get stealing() { return stealing(); }, get traffic() { return trafficList(); }, get avatar() { return avatar; }, get policeStations() { return stations(); }, get actions() { return findActions(); }, findActions };
+if (typeof window !== 'undefined') window.melbourneGame = { state: S, get target() { return target; }, get riding() { return riding(); }, get cops() { return copCount(); }, get copList() { return copList(); }, act, save: () => store(P), places: PLACES, charge, clearCops, bust: bustNow, parked: PARKED, liveParked: liveCars(), get driving() { return drivingCar(); }, get inCar() { return drivingCar(); }, get stealing() { return stealing(); }, get traffic() { return trafficList(); }, get avatar() { return avatar; }, get policeStations() { return stations(); }, get actions() { return findActions(); }, findActions, stride };

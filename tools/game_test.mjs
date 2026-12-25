@@ -183,6 +183,87 @@ T('being caught costs cash and clears the heat', () => {
   if (st.state.cash >= before) throw Error('no cash taken');
   if (st.cops !== 0) throw Error('officers still about');
 });
+/* ---------- the officers are people, and you can fight them ---------- */
+const copNear = d => {
+  const st = win.melbourneGame;
+  st.charge(1, 'Test');
+  let c = st.copList[0];
+  for (let i = 0; i < 400 && !c; i++) { G.updateGame(.05, world); c = st.copList[0]; }
+  if (!c) throw Error('no officer turned up');
+  c.x = P.x + d; c.z = P.z; c.y = P.y; c.down = 0; c.hp = 3; c.stun = 0;
+  frames(1);
+  return c;
+};
+T('an officer is built like a person', () => {
+  P.x = 31.3; P.z = -86; P.y = 0; frames(2);
+  const c = copNear(2.4);
+  const ms = scene.children.filter(o => o.name === 'police' && o.count > 0);
+  if (!ms.length) throw Error('no officer is drawn');
+  if (!ms[0].geometry.attributes.aP) throw Error('the officers have no jointed rig');
+  if (ms[0].count !== 1) throw Error('drew ' + ms[0].count + ' officers for one');
+  if (!c.cols || !c.cols.p) throw Error('the officer has no uniform colour');
+});
+T('the officer gets their own button, and the punch puts them down', () => {
+  const st = win.melbourneGame;
+  P.x = 31.3; P.z = -86; P.y = 0; st.clearCops(); frames(2);
+  const c = copNear(2.4);
+  const mine = () => st.copList.find(q => q.id === c.id) || null;
+  for (let i = 0; i < 3; i++) {
+    const t = mine();
+    if (!t) throw Error('the officer went missing on hit ' + i);
+    t.x = P.x + 2.4; t.z = P.z; t.y = P.y; t.stun = 9; t.down = 0;
+    frames(14);                                  // let the buttons redraw
+    const a = st.findActions()[0];
+    if (!/^cop:/.test(a.id)) throw Error('the officer is not the big button, it is ' + a.id);
+    if (!/PUNCH|ATTACK/i.test(a.verb)) throw Error('the officer action says ' + a.verb);
+    const q = document.getElementById('u2act');
+    if (q.textContent.trim() !== a.verb) throw Error('the big button says ' + q.textContent.trim() + ', not ' + a.verb);
+    q.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+  }
+  const t = mine();
+  if (!t) throw Error('the officer vanished');
+  if (!(t.down > 0)) throw Error('three punches did not put the officer down: hp ' + t.hp + ' down ' + t.down);
+  if (!st.state.wanted) throw Error('hitting an officer did not make you wanted');
+  frames(20);
+  const still = mine();
+  if (still && still.down <= 0 && still.hp < 3) throw Error('a knocked down officer stood straight back up');
+});
+T('an angry officer makes you pay', () => {
+  const st = win.melbourneGame;
+  P.x = 31.3; P.z = -86; P.y = 0; st.state.health = 100; frames(2);
+  const c = copNear(1.6);
+  let paid = false;
+  for (let i = 0; i < 160 && !paid; i++) { if (!c.down) { c.x = P.x + 1.6; c.z = P.z; c.y = P.y; } frames(1); paid = st.state.health < 100; }
+  if (!paid) throw Error('standing next to an angry officer cost nothing');
+  st.clearCops(); st.state.wanted = 0; st.state.health = 100; P.x = 31.3; P.z = -86; P.y = 0; frames(2);
+});
+/* ---------- the run button ---------- */
+T('the run button, and shift, make you sprint', () => {
+  const b = document.getElementById('u2run');
+  if (!b) throw Error('no run button on screen');
+  b.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+  if (world.keys.sh !== 1) throw Error('the run button does not set the run key');
+  b.dispatchEvent(new win.Event('pointerup', { bubbles: true }));
+  if (world.keys.sh !== 1) throw Error('a quick tap should latch the run on, so one thumb can steer');
+  b.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+  if (world.keys.sh !== 0) throw Error('the second tap did not switch the run off');
+  b.dispatchEvent(new win.Event('pointerup', { bubbles: true }));
+  if (world.keys.sh !== 0) throw Error('the run came back on by itself');
+  if (b.classList.contains('on')) throw Error('the button still looks lit');
+  win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Shift' }));
+  if (world.keys.sh !== 1) throw Error('shift does not run');
+  win.dispatchEvent(new win.KeyboardEvent('keyup', { key: 'Shift' }));
+  if (world.keys.sh !== 0) throw Error('letting go of shift did not stop the run');
+  const st = win.melbourneGame, Q = { run: 0 };
+  const walk = st.stride({}, Q, .05, 1);
+  for (let i = 0; i < 60; i++) st.stride({ sh: 1 }, Q, .05, 1);
+  const run = st.stride({ sh: 1 }, Q, .05, 1);
+  if (!(run > walk * 1.4)) throw Error('running at ' + run.toFixed(2) + ' is no faster than walking at ' + walk.toFixed(2));
+  for (let i = 0; i < 80; i++) st.stride({}, Q, .05, 1);
+  if (Q.run > .05) throw Error('still puffed after a rest: ' + Q.run.toFixed(2));
+  const back = st.stride({}, Q, .05, 1);
+  if (Math.abs(back - walk) > .01) throw Error('the walk home is ' + back.toFixed(2) + ', not ' + walk.toFixed(2));
+});
 /* ---------- police stations ---------- */
 T('there are police stations, and a sign at each', () => {
   const list = win.melbourneGame.policeStations;

@@ -9,6 +9,7 @@ import { buildPeople } from './people.js';
 import { buildProps } from './props.js';
 import { buildMinimap } from './minimap.js';
 import { buildDpad } from './dpad.js';
+import { stride } from './game/run.js';
 import { buildOcclusion } from './occlusion.js';
 import { initTiles } from './city/tiles.js';
 import { initDetail } from './city/detail.js';
@@ -78,7 +79,7 @@ async function start() {
   const chart = buildMapView(metro, P, go); map.el.addEventListener('click', () => chart.show());
   const RAD = .36, C = { y: P.y, d: 4.7, yaw: 0, sy: P.y };
   const move = dt => {
-    const f = (K.u ? 1 : 0) - (K.d ? 1 : 0), s = (K.r ? 1 : 0) - (K.l ? 1 : 0); P.run = f > 0 ? Math.min(1, P.run + dt * .45) : Math.max(0, P.run - dt * 2); const sp = f < 0 ? 3 : lerp(4.3, 7.6, P.run * P.run) * (f ? 1 : .62);
+    const f = (K.u ? 1 : 0) - (K.d ? 1 : 0), s = (K.r ? 1 : 0) - (K.l ? 1 : 0); const sp = stride(K, P, dt, f);
     /* left/right walks sideways while the fixed chase camera swings round behind */
     const tw = s * (f ? 1.45 : 1.75); P.w += (tw - P.w) * Math.min(1, dt * 7); P.yaw += P.w * dt; const n = Math.hypot(f, s * .6) || 1, sn = Math.sin(P.yaw), cs = Math.cos(P.yaw), tx = (sn * f + cs * s * .6) / n * sp * (f || s ? 1 : 0), tz = (-cs * f + sn * s * .6) / n * sp * (f || s ? 1 : 0); const a = Math.min(1, dt * (f || s ? 8 : 11)); P.vx += (tx - P.vx) * a; P.vz += (tz - P.vz) * a;
     const k = Math.max(1, Math.ceil(Math.hypot(P.vx, P.vz) * dt / .16)); const ox = P.x, oz = P.z; for (let i = 0; i < k; i++) { const px = P.x, pz = P.z; P.x += P.vx * dt / k; P.z += P.vz * dt / k; phys.resolve(P, RAD, P.y); veh.collide(P, RAD); rides.collide(P, RAD); metro.collide(P, RAD); under.collide(P, RAD); phys.resolve(P, RAD, P.y); const g = phys.ground(P.x, P.z, P.y), gu = phys.gu; if (g < P.y - 1.5 || g > P.y + .8) { P.x = px; P.z = pz; P.vx *= .2; P.vz *= .2; } else { P.y = g; P.u = gu; /* climb from the rails back on to a platform */ if (P.vx || P.vz) { const s = Math.hypot(P.vx, P.vz) || 1, h = phys.ground(P.x + P.vx / s * .5, P.z + P.vz / s * .5, P.y + .6), hu = phys.gu, d = h - P.y; if (d > .8 && d < 1.3 && (P.u || inCross(P.x, P.z) || (inCore(P.x, P.z) && P.z > 43) || (!metro.inCity(P.x, P.z) && metro.has(P.x, P.z)))) { P.x += P.vx / s * .5; P.z += P.vz / s * .5; P.y = h; P.u = hu; } } } } if (dt > 0) { P.vx = lerp(P.vx, (P.x - ox) / dt, .5); P.vz = lerp(P.vz, (P.z - oz) / dt, .5); }

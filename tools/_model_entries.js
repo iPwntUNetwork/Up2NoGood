@@ -4,3 +4,4 @@ export { makeCar } from '../src/game/cars.js';
 export { figure } from '../src/people.js';
 export { CAST } from '../src/people.js';
 export { SPEC, geoFor } from '../src/city/rides.js';
+export { figureOf, COP_LOOK, PSO_LOOK } from '../src/people.js';
