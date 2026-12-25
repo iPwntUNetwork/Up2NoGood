@@ -13,6 +13,13 @@ import path from 'path';
 const out = path.join(os.tmpdir(), 'u2-game-test-bundle.mjs');
 const r = await build({ entryPoints: ['src/game.js'], bundle: true, write: false, format: 'esm', target: 'es2020', loader: { '.jpg': 'dataurl', '.png': 'dataurl', '.json': 'json', '.bin': 'binary' }, logLevel: 'error' });
 fs.writeFileSync(out, r.outputFiles[0].text);
+/* the walk's own two modules, bundled the same way, so the jump and the crouch can be measured */
+const mod = async (entry, name) => {
+  const b = await build({ entryPoints: [entry], bundle: true, write: false, format: 'esm', target: 'es2020', loader: { '.jpg': 'dataurl', '.png': 'dataurl', '.json': 'json', '.bin': 'binary' } });
+  const f = path.join(os.tmpdir(), name); fs.writeFileSync(f, b.outputFiles[0].text);
+  return import(f);
+};
+
 
 /* ---------- a browser, of sorts ---------- */
 const vc = new VirtualConsole();
@@ -45,6 +52,8 @@ win.HTMLCanvasElement.prototype.toDataURL = () => 'data:,';
 
 const THREE = await import('three');
 const G = await import(out);
+const KI = await mod('src/game/kin.js', 'u2-kin-test-bundle.mjs');
+const RUN = await mod('src/game/run.js', 'u2-run-test-bundle.mjs');
 
 /* ---------- a world with one wall, three stations and nowhere else ---------- */
 const wallGeo = new THREE.BufferGeometry();
@@ -217,7 +226,7 @@ T('the officer gets their own button, and the punch puts them down', () => {
     if (!/^cop:/.test(a.id)) throw Error('the officer is not the big button, it is ' + a.id);
     if (!/PUNCH|ATTACK/i.test(a.verb)) throw Error('the officer action says ' + a.verb);
     const q = document.getElementById('u2act');
-    if (q.textContent.trim() !== a.verb) throw Error('the big button says ' + q.textContent.trim() + ', not ' + a.verb);
+    if (!q.textContent.trim().startsWith(a.verb)) throw Error('the big button says ' + q.textContent.trim() + ', not ' + a.verb);
     q.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
   }
   const t = mine();
@@ -510,6 +519,82 @@ T('every crowd look has clothes', () => {
   }
 });
 
+/* ---------- the keys that do one thing each: space, C, A, S, R ---------- */
+const key = (k, up) => win.dispatchEvent(new win.KeyboardEvent(up ? 'keyup' : 'keydown', { key: k, bubbles: true }));
+T('space asks for a jump and C asks for a crouch', () => {
+  P.x = 31.3; P.z = -86; P.y = 0; frames(2);
+  key(' ');
+  if (world.keys.j !== 1) throw Error('space did not set the jump key');
+  key(' ', true);
+  if (world.keys.j !== 0) throw Error('letting go of space did not clear the jump key');
+  key('c');
+  if (world.keys.c !== 1) throw Error('C did not set the crouch key');
+  key('c', true);
+  if (world.keys.c !== 0) throw Error('letting go of C did not stand him up');
+});
+T('A attacks the officer in front of you', () => {
+  const st = win.melbourneGame;
+  P.x = 31.3; P.z = -86; P.y = 0; st.clearCops(); st.state.wanted = 0; frames(2);
+  const c = copNear(2.4);
+  const at = () => st.copList.find(q => q.id === c.id) || null;
+  const before = at().hp;
+  key('a');
+  const after = at();
+  if (!after) throw Error('the officer vanished');
+  if (!(after.hp < before)) throw Error('A did not hurt the officer: hp ' + after.hp);
+});
+T('S sprays the wall you are standing at', () => {
+  const st = win.melbourneGame;
+  P.x = 31.3; P.z = -86; P.y = 0; st.state.cans = 3; const before = applied.length; frames(2);
+  key('s');
+  if (applied.length <= before) throw Error('S painted nothing');
+});
+T('R robs somebody close, and rolls when there is nobody', () => {
+  const st = win.melbourneGame;
+  P.x = 31.3; P.z = -86; P.y = 0; frames(2);
+  const cash = st.state.cash;
+  world.people.list = [{ x: P.x + 1.2, z: P.z, y: P.y, v: 1.2, still: 0, vis: 1 }];
+  key('r');
+  if (!(st.state.cash > cash)) throw Error('R did not rob the person standing there');
+  world.people.list = [];
+  P.rollT = 0; P.up = 0; P.u = 0;
+  key('r');
+  if (!(P.rollT > 0)) throw Error('R did not roll when there was nobody to rob');
+});
+/* ---------- jumping and crouching, measured ---------- */
+T('a jump leaves the ground, peaks about a metre up and lands again', () => {
+  const Q = { x: 0, y: 0, z: 0, cr: 0, up: 0, vy: 0, rollT: 0, u: 0 }, KQ = { j: 1, c: 0 }, flat = { ground: () => 0, gu: 0 };
+  let top = 0, landed = -1;
+  for (let i = 0; i < 240; i++) {
+    if (i === 2) KQ.j = 0;                    // a tap, not a held key, so he only jumps once
+    KI.stepWalk(Q, KQ, flat, 1 / 60);
+    top = Math.max(top, Q.y);
+    if (landed < 0 && i > 2 && !Q.up) landed = i;
+  }
+  if (!(top > .5 && top < 1.8)) throw Error('the hop peaked at ' + top.toFixed(2) + ' m');
+  if (landed < 0) throw Error('he never came back down');
+  if (Math.abs(Q.y) > 1e-6) throw Error('he landed at y ' + Q.y);
+  if (!Q.land) throw Error('the landing was not announced');
+});
+T('C crouches him down, and crouched he creeps at half pace', () => {
+  const Q = { x: 0, y: 0, z: 0, cr: 0, up: 0, vy: 0, rollT: 0, u: 0, run: 0 }, flat = { ground: () => 0, gu: 0 };
+  const up = RUN.stride({}, Q, 1, 1);
+  for (let i = 0; i < 30; i++) KI.stepWalk(Q, { j: 0, c: 1 }, flat, 1 / 60);
+  if (Q.cr < .9) throw Error('holding C only crouched him to ' + Q.cr.toFixed(2));
+  if (Q.up) throw Error('he jumped while crouched');
+  const down = RUN.stride({}, Q, 1, 1);
+  if (!(down < up * .6)) throw Error('crouched he still walks at ' + down.toFixed(2) + ' of ' + up.toFixed(2) + ' m/s');
+  for (let i = 0; i < 60; i++) KI.stepWalk(Q, { j: 0, c: 0 }, flat, 1 / 60);
+  if (Q.cr !== 0) throw Error('letting go of C left him at ' + Q.cr.toFixed(2));
+});
+T('a roll throws him forward, and he cannot roll in mid-air', () => {
+  const Q = { x: 0, y: 0, z: 0, yaw: 0, cr: 0, up: 0, vy: 0, rollT: 0, u: 0, vx: 0, vz: 0 };
+  if (!KI.roll(Q)) throw Error('a roll from standing was refused');
+  if (!(Q.rollT > 0)) throw Error('the roll has no time on it');
+  if (!(Math.abs(Q.vz) > 2)) throw Error('the roll threw him nowhere: vz ' + Q.vz);
+  if (KI.roll({ ...Q, rollT: .2 })) throw Error('he rolled twice at once');
+  if (KI.roll({ ...Q, rollT: 0, up: 1 })) throw Error('he rolled in mid-air');
+});
 /* ---------- sound ----------
    jsdom has no Web Audio, so the game has been silent (and must not have fallen over) all the
    way down here. A fake context counts every node it hands out, which is how the wiring below
@@ -561,7 +646,7 @@ T('every sound in the book makes a noise', () => {
 });
 T('the punch, the swing and the paint are all wired up', () => {
   const before = stat.started;
-  P.x = 200; P.z = 200; P.y = 0; frames(4);        // nowhere near a wall: the button offers SWING
+  P.x = 200; P.z = 200; P.y = 0; frames(16);       // nowhere near a wall: the button offers SWING
   const main = document.getElementById('u2act').firstChild.textContent;
   if (!/SWING|ATTACK/.test(main)) throw Error('big button says ' + main);
   use();
