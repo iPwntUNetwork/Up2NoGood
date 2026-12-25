@@ -31,6 +31,7 @@ function read() { try { return localStorage.getItem(KEY) === '0'; } catch (e) { 
 export function configure(o) { if (o && o.voices) VOICES = Math.max(6, Math.min(40, o.voices | 0)); }
 export const voices = () => VOICES;
 export const muted = () => quiet;
+let played = 0;                                       /* how many one-shots have actually been made */
 export function setMuted(v) {
   quiet = !!v;
   try { localStorage.setItem(KEY, quiet ? '0' : '1'); } catch (e) { }
@@ -46,19 +47,55 @@ function noize() {
   return NOISE;
 }
 
-export function unlock() {
-  if (ctx) { if (ctx.state === 'suspended') { try { ctx.resume().catch(() => { }); } catch (e) { } } return ctx; }
-  const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
-  if (!AC) return null;
+/* on an iPhone the ringer switch silences Web Audio, but it does not silence a <audio> element:
+   so a silent loop is played for as long as the game is open, which puts the page in the
+   "playback" audio session and lets the rest of the sounds through even with the switch on */
+let hush = null;
+function hushIOS() {
+  if (hush !== null) return;
+  hush = false;
+  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  if (!/iPhone|iPad|iPod/.test(ua)) return;
   try {
-    ctx = new AC();
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -15; comp.knee.value = 22; comp.ratio.value = 5; comp.attack.value = .004; comp.release.value = .2;
-    bus = ctx.createGain(); bus.gain.value = quiet ? 0 : .8;
-    bus.connect(comp); comp.connect(ctx.destination);
-  } catch (e) { ctx = null; bus = null; }
+    const n = 800, buf = new ArrayBuffer(44 + n), v = new DataView(buf), put = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    put(0, 'RIFF'); v.setUint32(4, 36 + n, true); put(8, 'WAVE'); put(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    put(36, 'data'); v.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);           /* digital silence */
+    const a = document.createElement('audio');
+    a.src = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    a.loop = true; a.playsInline = true; a.setAttribute('playsinline', ''); a.volume = .001;
+    a.style.display = 'none'; document.body.appendChild(a);
+    const p = a.play();
+    if (p && p.catch) p.catch(() => { });
+    hush = a;
+  } catch (e) { hush = false; }
+}
+
+/* make the context, wake it up, and keep trying until it is really running: a browser that
+   was not ready for the first tap gets another chance on the next one */
+export function unlock() {
+  if (!ctx) {
+    const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+    if (!AC) return null;
+    try {
+      ctx = new AC();
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -15; comp.knee.value = 22; comp.ratio.value = 5; comp.attack.value = .004; comp.release.value = .2;
+      bus = ctx.createGain(); bus.gain.value = quiet ? 0 : .8;
+      bus.connect(comp); comp.connect(ctx.destination);
+    } catch (e) { ctx = null; bus = null; return null; }
+  }
+  if (ctx.state !== 'running') {
+    try { const p = ctx.resume(); if (p && p.catch) p.catch(() => { }); } catch (e) { }
+    if (ctx.state === 'running') hushIOS();
+  } else hushIOS();
   return ctx;
 }
+
+/* what the console can look at: melbourneSound.state() */
+export const state = () => ({ on: !!ctx, running: !!ctx && ctx.state === 'running', muted: quiet, voices: VOICES, played, live, woken });
 
 /* ---------- the two voices everything is built from ---------- */
 function gain(vol, t0, attack, dur) {
@@ -209,14 +246,19 @@ const SFX = {
 const lastAt = {};
 export function sfx(name, opt) {
   const f = SFX[name];
-  if (!f || !ctx || quiet) return;
+  if (!f || quiet) return;
+  if (!ctx && !unlock()) return;
+  if (!ctx) return;
+  /* a context the browser has not let us run yet is not worth scheduling into: the notes would
+     all sit at time zero and land in one heap when it finally wakes. The next gesture retries. */
+  if (ctx.state !== 'running') return;
   const o = opt || {};
   if (ctx.state === 'suspended') { try { ctx.resume().catch(() => { }); } catch (e) { } }
   const t = ctx.currentTime, gap = o.gap == null ? .035 : o.gap;
   if (lastAt[name] != null && t - lastAt[name] < gap) return;
   lastAt[name] = t;
   offset = o.at || 0;
-  try { f(o.vol == null ? 1 : Math.max(0, Math.min(1.6, o.vol))); } catch (e) { } finally { offset = 0; }
+  try { f(o.vol == null ? 1 : Math.max(0, Math.min(1.6, o.vol))); played++; } catch (e) { } finally { offset = 0; }
 }
 
 /* ---------- the two loops ---------- */
@@ -267,14 +309,19 @@ export function siren(on) {
 
 /* ---------- the first gesture wakes the audio ---------- */
 if (typeof window !== 'undefined') {
+  const kinds = ['pointerdown', 'touchstart', 'keydown'];
   const wake = () => {
-    if (woken) return;
     unlock();
-    if (!ctx) return;                      /* no Web Audio here yet: try again on the next gesture */
-    woken = true;
+    if (!ctx) return;                      /* no Web Audio here: nothing to wake */
+    if (ctx.state !== 'running') return;   /* still blocked: the next gesture tries again */
     sfx('ui', { vol: .5, gap: 1 });
+    if (!woken) {
+      woken = true;
+      try { console.log('[sound] started', state()); } catch (e) { }
+    }
+    for (const n of kinds) { try { removeEventListener(n, wake, { capture: true }); } catch (e) { } }
   };
-  for (const n of ['pointerdown', 'touchstart', 'keydown']) { try { addEventListener(n, wake, { capture: true, passive: true }); } catch (e) { } }
+  for (const n of kinds) { try { addEventListener(n, wake, { capture: true, passive: true }); } catch (e) { } }
 }
 
 /* a background tab makes no noise: the whole context sleeps until it is looked at again */
@@ -289,6 +336,6 @@ if (typeof document !== 'undefined') {
 
 /* handy from the console, and the one seam the headless test can count through */
 if (typeof window !== 'undefined') window.melbourneSound = {
-  sfx, unlock, engine, siren, muted, setMuted, toggleMute, configure, voices, names: Object.keys(SFX),
+  sfx, unlock, engine, siren, muted, setMuted, toggleMute, configure, voices, state, names: Object.keys(SFX),
   get live() { room(0); return live; }, get on() { return !!ctx; },
 };

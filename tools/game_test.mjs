@@ -595,6 +595,24 @@ T('M on the keyboard is the same switch', () => {
   win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'm', bubbles: true }));
   if (SND().muted() !== was) throw Error('M does not switch back');
 });
+T('a suspended context makes no noise, and wakes on the next tap', () => {
+  const snd = SND();
+  stat.ctx.state = 'suspended';                       // what a browser does until it trusts you
+  const before = stat.started;
+  snd.sfx('punch', { gap: 0 });
+  if (stat.started !== before) throw Error('notes were scheduled into a suspended context');
+  snd.unlock();                                       // the next tap
+  snd.sfx('punch', { gap: 0 });
+  if (stat.started <= before) throw Error('still silent after unlock()');
+  if (!snd.state().running) throw Error('the mixer does not think it is running');
+});
+T('the mixer can say what it is doing', () => {
+  const st = SND().state();
+  if (!st.on || !st.running) throw Error('not running: ' + JSON.stringify(st));
+  if (!(st.played > 5)) throw Error('played only ' + st.played + ' sounds');
+  if (st.muted) throw Error('left the game muted');
+  if (st.voices < 6) throw Error('voice cap is ' + st.voices);
+});
 T('the car has an engine, and getting out stops it', () => {
   const snd = SND();
   if (typeof snd.engine !== 'function') throw Error('no engine');

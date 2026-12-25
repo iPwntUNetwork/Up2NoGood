@@ -107,7 +107,9 @@ export function buildHud(act) {
   paintSound();
   el.snd.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation();
-    unlock(); toggleMute(); paintSound(); sfx('ui');
+    const c = unlock();
+    if (!c) { try { toast('This browser will not give the game a voice — check the site is allowed to play audio.', 3200); } catch (x) { } return; }
+    toggleMute(); paintSound(); sfx('ui');
     el.snd.classList.add('on'); setTimeout(() => el.snd.classList.remove('on'), 120);
   });
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); sfx('tap'); if (onAct) onAct(); });

@@ -212,7 +212,11 @@ export function startGame(world_) {
     if (k === 'escape') { if (panelOpen()) { closePanel(); e.preventDefault(); } return; }
     if (panelOpen()) return;
     if (k === 'e' || k === 'f' || k === 'enter') { e.preventDefault(); act(); return; }
-    if (k === 'm') { e.preventDefault(); unlock(); toggleMute(); paintSound(); sfx('ui'); return; }
+    if (k === 'm') {
+      e.preventDefault();
+      if (!unlock()) { toast('This browser will not give the game a voice.', 2800); return; }
+      toggleMute(); paintSound(); sfx('ui'); return;
+    }
     if (/^[1-9]$/.test(k)) { const a = findActions()[+k - 1]; if (a) { e.preventDefault(); a.run(); } }
   });
   /* a weapon in hand for the rest of the session, once bought or found */
