@@ -223,6 +223,31 @@ T('the mini map is in the corner and respawns where you tap', () => {
   if (!/bourke/i.test(mm.street)) throw Error('the map still says "' + mm.street + '" after respawning on Bourke Street Mall');
   console.log('minimap: respawned ' + d.toFixed(0) + ' m away, street now "' + mm.street + '"');
 });
+T('one tap opens the map, the next tap respawns you', () => {
+  const mm = boot.minimap, p = boot.player;
+  const cvEl = win.document.querySelector('#minimap canvas');
+  if (!cvEl) throw Error('no canvas in #minimap');
+  /* jsdom has no layout: give the widget the size the stylesheet gives it */
+  cvEl.getBoundingClientRect = () => ({ left: 0, top: 0, width: 132, height: 132, right: 132, bottom: 132 });
+  const tap = (x, y) => {
+    for (const type of ['pointerdown', 'pointerup']) {
+      const e = new win.Event(type, { bubbles: true, cancelable: true });
+      e.clientX = x; e.clientY = y; e.pointerId = 1; e.pointerType = 'touch';
+      cvEl.dispatchEvent(e);
+    }
+  };
+  if (mm.open) throw Error('the map was already open');
+  const x0 = p.x, z0 = p.z;
+  tap(66, 66);
+  if (!mm.open) throw Error('tapping the corner map did not open it');
+  if (Math.hypot(p.x - x0, p.z - z0) > 1) throw Error('opening the map moved the walker');
+  /* a tap in the upper part of the open map: north of him, on a street */
+  tap(66, 30);
+  if (mm.open) throw Error('the map stayed open after a respawn tap');
+  const d = Math.hypot(p.x - x0, p.z - z0);
+  if (d < 20) throw Error('tapping the open map moved the walker only ' + d.toFixed(1) + ' m');
+  console.log('minimap: tap opened the map, second tap respawned ' + d.toFixed(0) + ' m away');
+});
 T('no people, traffic or transport are drawn', () => {
   const bad = [];
   boot.scene.traverse(o => {
