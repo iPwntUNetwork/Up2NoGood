@@ -94,19 +94,46 @@ export function shopSigns(limit = LIMIT) {
   return out.slice(0, limit);
 }
 
-/* Two frontages the land-use register does not carry, placed by street address instead: on Bourke Street
-   Mall, Myer on the south side (314 Bourke St) and David Jones on the north side (310 Bourke St), facing
-   each other across the mall. Everything else is exactly where the register puts it. */
-const MANUAL = [
-  { name: 'Myer', x: -290, z: -424, nx: 0, nz: -1, w: 12 },
-  { name: 'David Jones', x: -210, z: -444, nx: 0, nz: 1, w: 12 },
+/* Frontages the land-use register does not carry, placed by street address instead.
+   The City of Melbourne register lists land uses, not department stores or chain stores inside shopping
+   centres, so these fourteen are given their real addresses and then snapped to the real frontage line of
+   that block, on the right side of the street, in the widest stretch of wall nobody else has a sign on:
+
+     MYER             314-336 Bourke St              north side of Bourke Street Mall
+     DAVID JONES      310 Bourke St                  south side of the Mall, opposite Myer
+     SEPHORA          in David Jones, 310 Bourke St   south side of the Mall
+     H&M              350 Bourke St (GPO)            north side of the Mall, Elizabeth end
+     KMART            222-236 Bourke St, Kmart Centre  south side of the Mall, Swanston end
+     GLORIA JEAN'S    Shop 7-8, 222 Bourke St        Kmart Centre frontage
+     UNIQLO           269-321 Lonsdale St, Emporium   south side of Lonsdale Street
+     PETER ALEXANDER  269-321 Lonsdale St, Emporium   south side of Lonsdale Street
+     COUNTRY ROAD     Melbourne Central, 2 Lonsdale   north side of Lonsdale Street
+     COLES            Melbourne Central, 211 La Trobe south side of La Trobe Street
+     BOOST JUICE      Emporium, Melbourne Central, Galleria (385 Bourke St)
+
+   Target is not here on purpose: the 222 Bourke Street store closed and became the Kmart. */
+export const EXTRA = [
+  { name: 'MYER', addr: '314-336 Bourke St', x: -149.3, z: -452.4, nx: 0, nz: 1, w: 26 },
+  { name: 'DAVID JONES', addr: '310 Bourke St', x: -250, z: -421.9, nx: 0, nz: -1, w: 24 },
+  { name: 'SEPHORA', addr: 'in David Jones, 310 Bourke St', x: -288, z: -421.9, nx: 0, nz: -1, w: 6 },
+  { name: 'H&M', addr: '350 Bourke St (GPO)', x: -300, z: -452.4, nx: 0, nz: 1, w: 14 },
+  { name: 'KMART', addr: '222-236 Bourke St, Kmart Centre', x: -128, z: -421.9, nx: 0, nz: -1, w: 13 },
+  { name: "GLORIA JEAN'S", addr: 'Shop 7-8, 222 Bourke St', x: -137.5, z: -421.9, nx: 0, nz: -1, w: 6 },
+  { name: 'UNIQLO', addr: '269-321 Lonsdale St, Emporium', x: -215, z: -654.3, nx: 0, nz: -1, w: 8 },
+  { name: 'PETER ALEXANDER', addr: '269-321 Lonsdale St, Emporium', x: -262, z: -654.3, nx: 0, nz: -1, w: 7 },
+  { name: 'COUNTRY ROAD', addr: 'Melbourne Central, 2 Lonsdale St', x: -240, z: -684.6, nx: 0, nz: 1, w: 8 },
+  { name: 'COLES', addr: 'Melbourne Central, 211 La Trobe St', x: -120, z: -886.3, nx: 0, nz: -1, w: 10 },
+  { name: 'BOOST JUICE', addr: '287 Lonsdale St, Emporium', x: -180, z: -654.3, nx: 0, nz: -1, w: 5 },
+  { name: 'BOOST JUICE', addr: '211 La Trobe St, Melbourne Central', x: -205, z: -886.3, nx: 0, nz: -1, w: 5 },
+  { name: 'BOOST JUICE', addr: '385 Bourke St, Galleria', x: -465.8, z: -451.9, nx: 0, nz: 1, w: 5 },
 ];
 
 /* a fascia band a little above the shopfront, stood off the wall so it cannot z-fight with it */
 export function addShopSigns(scene) {
-  const list = MANUAL.map(m => ({ ...m, st: styleOf(m.name) })).concat(shopSigns());
+  const list = EXTRA.map(m => ({ ...m, st: styleOf(m.name) })).concat(shopSigns());
   for (const s of list) {
-    const w = Math.min(Math.max(s.w, 1.6), 7), off = .07;
+    /* a department store gets a fascia to match its frontage; a register shop keeps its own width */
+    const w = s.addr ? Math.min(Math.max(s.w, 3), 12) : Math.min(Math.max(s.w, 1.6), 7), off = .07;
     addSign(s.st.upper ? s.name.toUpperCase() : s.name, s.x + s.nx * off, th(s.x, s.z) + 4.15, s.z + s.nz * off,
       Math.atan2(s.nx, s.nz), w, .85, s.st.bg, s.st.fg);
   }
@@ -123,12 +150,12 @@ export function addShopSigns(scene) {
    Colours come from the brand table where there is one; the geometry type comes from what the shop sells. */
 const FRONT = [
   [/7[- ]?eleven|quickstop|\biga\b|coles|woolworth|^aldi|convenience|milk ?bar|supermarket/i, 'glass'],
-  [/mcdonald|kfc|hungry jack|subway|domino|pizza|nando|grill'?d|guzman|schnitz|starbucks|gloria|boost|coffee|cafe|bakery|bakers|sushi|noodle|ramen|kebab|juice|donut|gelato|ice cream/i, 'fast'],
+  [/mcdonald|kfc|hungry jack|subway|domino|pizza|nando|grill'?d|guzman|schnitz|starbucks|gloria jean|boost|coffee|cafe|bakery|bakers|sushi|noodle|ramen|kebab|juice|donut|gelato|ice cream/i, 'fast'],
   [/hotel|tavern|\bpub\b|\bbar\b|club|brewhouse|brewery|arms|cider|cellar|wine/i, 'pub'],
-  [/myer|david jones|department/i, 'dept'],
+  [/myer|david jones|department|^kmart|^target|^big w/i, 'dept'],
   [/bank|\banz\b|\bnab\b|westpac|commonwealth|\batm\b|australia post|credit union/i, 'bank'],
   [/chemist|pharmacy|priceline/i, 'pharm'],
-  [/cotton on|zara|uniqlo|country road|peter alexander|witchery|sass|mecca|sephora|lush|boutique|jewel|optic|watch|fashion/i, 'fashion'],
+  [/cotton on|zara|uniqlo|h ?& ?m|country road|peter alexander|witchery|sass|mecca|sephora|lush|boutique|jewel|optic|watch|fashion/i, 'fashion'],
 ];
 export const frontOf = name => { for (const [re, t] of FRONT) if (re.test(name)) return t; return 'general'; };
 
@@ -136,13 +163,13 @@ const SF = new Batch('shopfronts');
 const D = s => .07 + (s % 3) * .02;               /* stood off the wall so nothing z-fights with it */
 
 export function addShopfronts(scene) {
-  const list = MANUAL.map(m => ({ ...m, st: styleOf(m.name), front: frontOf(m.name) }))
+  const list = EXTRA.map(m => ({ ...m, st: styleOf(m.name), front: frontOf(m.name) }))
     .concat(shopSigns().map(s => ({ ...s, front: frontOf(s.name) })));
   let built = 0;
   for (const s of list) {
     const L = Math.hypot(s.nx, s.nz) || 1, nx = s.nx / L, nz = s.nz / L;
     const F = { ox: s.x, oz: s.z, ux: -nz, uz: nx, nx, nz };
-    const y = th(s.x, s.z), w = Math.min(Math.max(s.w, 2.4), 7), h = w / 2, d = D(built);
+    const y = th(s.x, s.z), w = s.addr ? Math.min(Math.max(s.w, 4), 30) : Math.min(Math.max(s.w, 2.4), 7), h = w / 2, d = D(built);
     const bg = s.st.bg, dark = '#22262a', timber = '#3a2a1c', brass = '#8a6b3a';
     const panel = (u0, u1, y0, y1, c, dd = d) => SF.fbox('plain', F, u0, u1, y0, y1, dd - .03, dd, c, 'f');
     const glow = (u0, u1, y0, y1, c, dd = d + .01) => SF.fbox('glow', F, u0, u1, y0, y1, dd - .02, dd, c, 'f');

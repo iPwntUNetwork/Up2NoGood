@@ -3,10 +3,11 @@ import { stdMat } from './quality.js';
 import { THREE, slim, W, th, phys, setAO, clamp, lerp, MAT, inCross, inCore } from './core.js';
 import { buildGround } from './ground.js';
 import { buildGeneric, finishBuildings, buildSigns, buildArt, graffiti, signCount } from './buildings.js';
-import { addShopSigns, addShopfronts } from './shopfronts.js';
+import { addShopSigns, addShopfronts, EXTRA } from './shopfronts.js';
 import { buildStation, buildCathedral, buildForum, buildFed } from './landmarks.js';
 import { buildProps } from './props.js';
 import { buildDpad } from './dpad.js';
+import { buildMinimap } from './minimap.js';
 import { buildOcclusion } from './occlusion.js';
 import { initTiles } from './city/tiles.js';
 import { initDetail } from './city/detail.js';
@@ -73,9 +74,12 @@ async function start() {
   buildDpad(K);
   /* stand at any station by name, or on the street nearest any point */
   const go = (a, b) => { const q = metro.spot(a, b); if (!q) return false; P.x = q[0]; P.z = q[1]; P.y = q[2]; P.yaw = q[3]; P.vx = P.vz = 0; P.pitch = 0; C.sy = P.y; metro.ready(P, 170); if (metro.inCity(P.x, P.z)) city.near(P, LITE ? 170 : 260); detailC.update(P, true); baked = null; return true; };
+  /* the mini map in the corner: tap it to open, arrows scroll it, tap a street to respawn there */
+  const MAP = buildMinimap({ P, go });
   const RAD = .36, EYE = 1.62, WALK = 7, TURN = 2.1, C = { sy: P.y, lk: 0 };
   /* ---------- walking: nothing is drawn for the player, so the camera is the walker ---------- */
   const move = dt => {
+    if (MAP.open) { MAP.pan(dt, K); return; }   /* the map has the arrows while it is open */
     const f = (K.u ? 1 : 0) - (K.d ? 1 : 0), s = (K.r ? 1 : 0) - (K.l ? 1 : 0);
     /* left and right turn on the spot; forward and back walk along whichever way he is facing */
     P.yaw += s * TURN * dt;
@@ -117,7 +121,7 @@ async function start() {
   /* below ground: the street is not drawn, lamps replace the sun */
   const hemi = scene.children.find(o => o.isHemisphereLight), amb = scene.children.find(o => o.isAmbientLight), sunI = L.intensity, hemiI = hemi.intensity, fogA = scene.fog.color.clone(), fogB = new THREE.Color('#5a6063'), fogN = [scene.fog.near, scene.fog.far]; let dv = null; const surface = new THREE.Group(); surface.name = 'surface'; for (const o of [...scene.children]) if (!o.isLight && o !== L.target && o !== sky && !/^(under|pedestrian)/.test(o.name)) surface.add(o); scene.add(surface);
   const dive = (q, m) => { const d = q ? (m ? 2 : 1) : 0; if (d === dv) return; dv = d; surface.visible = !d; sky.visible = !d; L.intensity = d ? .35 : sunI; hemi.intensity = d ? 2.3 : hemiI; if (amb) amb.intensity = d ? 1.6 : 1.45; scene.fog.color.copy(d ? fogB : fogA); scene.fog.near = d ? 60 : fogN[0]; scene.fog.far = d ? 330 : fogN[1]; R.setClearColor(d === 1 ? '#3a3f42' : '#cfe3ef') /* a tunnel mouth still shows daylight */; };
-  let tk = 0; const step = dt => { const n = Math.max(1, Math.ceil(dt / (LITE ? .1 : .05) - 1e-6)), h = dt / n; for (let i = 0; i < n; i++) { move(h); release(h); } view(dt); under.cull(P); dive(under.deep, under.mouth); if (!under.deep) { metro.update(dt, P, mBudget); const o = clamp(metro.far(P) / 300, 0, 1); scene.fog.far = Math.min(fogCap, lerp(fogN[1], MIN ? 290 : LITE ? 420 : LOW ? 700 : 1060, o)); scene.fog.near = lerp(fogN[0], LITE ? 80 : 120, o); } if (LITE) { const f = Math.min(Math.max(scene.fog.far, 330) + 15, viewCap); /* nothing past the haze is sent to the GPU */ if (Math.abs(cam.far - f) > 5) { cam.far = f; cam.updateProjectionMatrix(); } } if (LITE) railway.hall.visible = P.x > -215 && P.x < 120 && P.z > 35 && P.z < 180; if (!under.deep) { cross.show(P); cull(); showFits(P); city.more(P, cBudget); detailC.update(P); bake(P); city.cull.update(P, cullFar); } };
+  let tk = 0; const step = dt => { MAP.tick();  const n = Math.max(1, Math.ceil(dt / (LITE ? .1 : .05) - 1e-6)), h = dt / n; for (let i = 0; i < n; i++) { move(h); release(h); } view(dt); under.cull(P); dive(under.deep, under.mouth); if (!under.deep) { metro.update(dt, P, mBudget); const o = clamp(metro.far(P) / 300, 0, 1); scene.fog.far = Math.min(fogCap, lerp(fogN[1], MIN ? 290 : LITE ? 420 : LOW ? 700 : 1060, o)); scene.fog.near = lerp(fogN[0], LITE ? 80 : 120, o); } if (LITE) { const f = Math.min(Math.max(scene.fog.far, 330) + 15, viewCap); /* nothing past the haze is sent to the GPU */ if (Math.abs(cam.far - f) > 5) { cam.far = f; cam.updateProjectionMatrix(); } } if (LITE) railway.hall.visible = P.x > -215 && P.x < 120 && P.z > 35 && P.z < 180; if (!under.deep) { cross.show(P); cull(); showFits(P); city.more(P, cBudget); detailC.update(P); bake(P); city.cull.update(P, cullFar); } };
   const frame = now => { const raw = (now - last) / 1000; last = now;
     /* the picture size changes here, before drawing: changing it after a frame throws that frame away and leaves the canvas blank until the next one, which is the flash */
     if (Math.abs(wantPr - pr) > Math.max(.02, pr * .06)) { pr = wantPr; R.setPixelRatio(pr); }
@@ -165,7 +169,7 @@ async function start() {
   };
 
   /* the whole product is this: the world, and the walker in it */
-  window.melbourne = { go, metro, layer, layers, signs: { total: signCount(), shops: shopCount, fronts: frontCount }, under, underData: H.under, railData: H.rail, crossData: H.sx, city, detail: detailC, THREE, scene, camera: cam, renderer: R, player: P, physics: phys, keys: K, step, occlusion: occ, quality: { low: LOW, lite: LITE, min: MIN, gpu: GPU, get ratio() { return pr; } }, manual: false, graffiti: { surfaces: graffiti.surfaces, baseArt: graffiti.art, apply(id, image) { const m = graffiti.surfaces.get(id); if (!m) return null; const t = image && image.isTexture ? image : new THREE.CanvasTexture(image); t.colorSpace = THREE.SRGBColorSpace; m.material = stdMat({ map: t, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 }); m.receiveShadow = true; m.visible = true; return m; }, clear(id) { const m = graffiti.surfaces.get(id); if (m) m.visible = false; } } };
+  window.melbourne = { go, metro, minimap: MAP, layer, layers, signs: { total: signCount(), shops: shopCount, fronts: frontCount, extra: EXTRA.length }, under, underData: H.under, railData: H.rail, crossData: H.sx, city, detail: detailC, THREE, scene, camera: cam, renderer: R, player: P, physics: phys, keys: K, step, occlusion: occ, quality: { low: LOW, lite: LITE, min: MIN, gpu: GPU, get ratio() { return pr; } }, manual: false, graffiti: { surfaces: graffiti.surfaces, baseArt: graffiti.art, apply(id, image) { const m = graffiti.surfaces.get(id); if (!m) return null; const t = image && image.isTexture ? image : new THREE.CanvasTexture(image); t.colorSpace = THREE.SRGBColorSpace; m.material = stdMat({ map: t, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 }); m.receiveShadow = true; m.visible = true; return m; }, clear(id) { const m = graffiti.surfaces.get(id); if (m) m.visible = false; } } };
   /* no startup page: the first frame is drawn above, the loop takes over here */
   /* a frame that throws is reported, not repeated forever in silence */
   let frameErrors = 0;

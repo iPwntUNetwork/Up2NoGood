@@ -114,6 +114,44 @@ closes both ends with bollards, puts in the seats and planter boxes that live th
 `BOURKE STREET MALL` in white on green from a post at each end. Myer and David Jones face each other across
 it with the department-store treatment above.
 
+## The mini map
+`src/minimap.js` paints the whole city once into a 1024 square (`H.streets` at their real reserves, the
+Yarra at 46 m) and then hands a piece of it to a 132 px square in the top right corner, about eleven
+times a second — one `drawImage` and a heading arrow, so it costs the world's frame budget nothing.
+
+- **closed:** north (grid) up, centred on the walker, heading arrow turning with him, the street he is
+  standing on named under it.
+- **tap it:** it opens to `min(88vmin, 560px)`. The arrow keys scroll it and dragging scrolls it; the
+  walker stands still while it is open, so the arrows do not do two jobs at once.
+- **tap a street:** you respawn there (the point is snapped to the nearest street, so you never land in
+  a wall or a roof), the map closes and the shadow bake follows you.
+- **✕, Escape or a tap outside** closes it with no move.
+
+The grid is drawn axis-aligned because the model is; the Hoddle Grid really sits 20.1° west of true
+north, so the north arrow leans that much east of straight up.
+
+## Store addresses the register does not carry
+The City of Melbourne land-use register lists land uses, so department stores and shops inside shopping
+centres are not in it. These are given their real address and then placed on the real frontage line of
+that block, on the right side of the street, in the widest stretch of wall with no other sign on it:
+
+| store | address | where it lands |
+| --- | --- | --- |
+| Myer | 314-336 Bourke St | north side of Bourke Street Mall |
+| David Jones | 310 Bourke St | south side of the Mall, opposite Myer |
+| Sephora | in David Jones, 310 Bourke St | south side of the Mall |
+| H&M | 350 Bourke St (GPO) | north side of the Mall, Elizabeth end |
+| Kmart | 222-236 Bourke St, Kmart Centre | south side of the Mall, Swanston end |
+| Gloria Jean's | Shop 7-8, 222 Bourke St | Kmart Centre frontage |
+| Uniqlo | 269-321 Lonsdale St, Emporium | south side of Lonsdale Street |
+| Peter Alexander | 269-321 Lonsdale St, Emporium | south side of Lonsdale Street |
+| Country Road | Melbourne Central, 2 Lonsdale St | north side of Lonsdale Street |
+| Coles | Melbourne Central, 211 La Trobe St | south side of La Trobe Street |
+| Boost Juice | Emporium, Melbourne Central, 385 Bourke St | three frontages |
+
+Target is not here on purpose: the 222 Bourke Street store closed and became the Kmart, so a Target sign
+in the CBD would be a lie.
+
 ## Scale
 `npm run test:scale` measures the model against real-world dimensions and prints each one beside what
 it should be. It reads `scale.reference.json`; the survey data (`city.bin`, `index.bin`) is taken as

@@ -195,11 +195,33 @@ T('the shopfronts and street signs are on the map', () => {
   sf.traverse(o => { if (o.isMesh && o.geometry && o.geometry.index) { quads += o.geometry.index.count / 6; pieces++; } });
   console.log('shopfronts: ' + sg.fronts + ' frontages, ' + (quads | 0) + ' panels in ' + pieces + ' meshes');
   if (quads < sg.fronts * 3) throw Error('shopfronts look empty: ' + (quads | 0) + ' panels for ' + sg.fronts + ' frontages');
+  if (!(sg.extra >= 10)) throw Error('only ' + sg.extra + ' frontages placed by street address');
   const mesh = boot.scene.getObjectByName('signage');
   if (!mesh) throw Error('no signage mesh in the scene');
   const n = mesh.geometry.index ? mesh.geometry.index.count / 6 : 0;
   console.log('signs: ' + sg.shops + ' shops, ' + sg.total + ' total, ' + n + ' faces in the atlas mesh');
+
   if (n < sg.total) throw Error('fewer sign faces drawn (' + n + ') than signs placed (' + sg.total + ')');
+});
+T('the mini map is in the corner and respawns where you tap', () => {
+  const doc = win.document;
+  const box = doc.getElementById('minimap');
+  if (!box) throw Error('no #minimap in the page');
+  if (!box.querySelector('canvas')) throw Error('#minimap has no canvas');
+  if (!box.querySelector('.cap')) throw Error('#minimap has no street name');
+  const mm = boot.minimap;
+  if (!mm) throw Error('window.melbourne.minimap is missing');
+  const p = boot.player, x0 = p.x, z0 = p.z;
+  const ok = mm.respawn(-200, -440);                       /* Bourke Street Mall */
+  if (!ok) throw Error('respawn refused a point on Bourke Street Mall');
+  const d = Math.hypot(p.x - x0, p.z - z0);
+  if (d < 50) throw Error('respawn moved the walker only ' + d.toFixed(1) + ' m');
+  if (Math.hypot(p.x + 260, p.z + 440) > 180) throw Error('respawn landed at ' + p.x.toFixed(0) + ',' + p.z.toFixed(0) + ', not on the mall');
+  if (mm.open) throw Error('the map stayed open after a respawn');
+  /* the caption follows him: one tick after the respawn it should name a street on the mall */
+  mm.tick(performance.now() + 5000);
+  if (!/bourke/i.test(mm.street)) throw Error('the map still says "' + mm.street + '" after respawning on Bourke Street Mall');
+  console.log('minimap: respawned ' + d.toFixed(0) + ' m away, street now "' + mm.street + '"');
 });
 T('no people, traffic or transport are drawn', () => {
   const bad = [];
