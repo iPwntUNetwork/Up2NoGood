@@ -29,6 +29,13 @@ const types = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=
 http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]), t0 = Date.now(); let bytes = 0;
   res.on('finish', () => console.log(new Date().toISOString().slice(11, 19) + ' ' + req.method + ' ' + url + ' ' + res.statusCode + ' ' + (bytes / 1e6).toFixed(2) + ' MB ' + (Date.now() - t0) + ' ms ' + String(req.headers['user-agent'] || '').slice(0, 40)));
+  /* the page reports its own failures here: a boot that never arrives leaves a line in this log */
+  if (url === '/__say') {
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 4000) req.destroy(); });
+    req.on('end', () => { console.log(new Date().toISOString().slice(11, 19) + ' PAGE SAYS ' + (body || url).slice(0, 300)); res.writeHead(204).end(); });
+    return;
+  }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
 
   /* the page itself: the only thing that has to be served, and the only thing worth compressing */
