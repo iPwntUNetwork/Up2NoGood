@@ -90,6 +90,30 @@ sign with the same words and colours (forty `Swanston Street` blades cost one ce
 picks the largest sub-rectangle of its cell with the face's own aspect — which is what keeps a 5:1 street
 blade and a 1:1 speed sign from being stretched.
 
+## Shopfront treatment
+A sign on a wall is not a shop, so every frontage in `src/shopfronts.js` also gets the ground-floor kit its
+kind of shop really has, built in the facade's own frame (u along the frontage, d out into the street) and
+in brand colours where the table has them:
+
+| kind | what is built |
+| --- | --- |
+| convenience, supermarket | glass to the fascia, bright inside, three mullions, a door leaf, brand band above |
+| fast food, cafe | glazed and lit warm, step-out awning in the brand colour, banded fascia |
+| pub, bar, club | timber panelling, two frosted windows with dark frames, door, dark green band |
+| department store | tall display windows with brass mullions, stone plinth, projecting canopy |
+| bank | cool glass, mullions, an ATM recessed in the wall with a lit slot |
+| pharmacy | white glass, green cross in the window |
+| fashion | white display boxes with thin dark frames |
+| everything else | a glazed shopfront with a plinth and a band |
+
+3,134 panels across 302 frontages, in one chunked mesh (`shopfronts`), so only the nearby chunks draw.
+
+## Bourke Street Mall
+Between Swanston and Elizabeth the street is not a road: `src/props.js` paves it across at footpath level,
+closes both ends with bollards, puts in the seats and planter boxes that live there, and hangs
+`BOURKE STREET MALL` in white on green from a post at each end. Myer and David Jones face each other across
+it with the department-store treatment above.
+
 ## Scale
 `npm run test:scale` measures the model against real-world dimensions and prints each one beside what
 it should be. It reads `scale.reference.json`; the survey data (`city.bin`, `index.bin`) is taken as

@@ -7,7 +7,7 @@
    Everything here is a name on a coloured band — no logo artwork: the wordmark is drawn by the sign
    atlas in src/buildings.js, which only knows text, a background and a colour. */
 import { H } from './city/data.js';
-import { th } from './core.js';
+import { th, Batch, shade } from './core.js';
 import { addSign } from './buildings.js';
 
 /* brand sign colours: [test, background, text, uppercase] — checked in order, so put the specific
@@ -111,4 +111,107 @@ export function addShopSigns(scene) {
       Math.atan2(s.nx, s.nz), w, .85, s.st.bg, s.st.fg);
   }
   return list.length;
+}
+
+/* ---------- shopfront treatment ----------
+   A sign on a wall is not a shop. Each frontage gets the ground-floor kit its kind of shop really has:
+   the glass box of a convenience store or a bank, the fascia-and-awning of a fast food outlet, the timber
+   and frosted glass of a pub, the tall display windows and canopy of a department store, the bright white
+   boxes of fashion. Built in the facade's own frame — u along the frontage, d out into the street — so it
+   follows whatever angle the building sits at.
+
+   Colours come from the brand table where there is one; the geometry type comes from what the shop sells. */
+const FRONT = [
+  [/7[- ]?eleven|quickstop|\biga\b|coles|woolworth|^aldi|convenience|milk ?bar|supermarket/i, 'glass'],
+  [/mcdonald|kfc|hungry jack|subway|domino|pizza|nando|grill'?d|guzman|schnitz|starbucks|gloria|boost|coffee|cafe|bakery|bakers|sushi|noodle|ramen|kebab|juice|donut|gelato|ice cream/i, 'fast'],
+  [/hotel|tavern|\bpub\b|\bbar\b|club|brewhouse|brewery|arms|cider|cellar|wine/i, 'pub'],
+  [/myer|david jones|department/i, 'dept'],
+  [/bank|\banz\b|\bnab\b|westpac|commonwealth|\batm\b|australia post|credit union/i, 'bank'],
+  [/chemist|pharmacy|priceline/i, 'pharm'],
+  [/cotton on|zara|uniqlo|country road|peter alexander|witchery|sass|mecca|sephora|lush|boutique|jewel|optic|watch|fashion/i, 'fashion'],
+];
+export const frontOf = name => { for (const [re, t] of FRONT) if (re.test(name)) return t; return 'general'; };
+
+const SF = new Batch('shopfronts');
+const D = s => .07 + (s % 3) * .02;               /* stood off the wall so nothing z-fights with it */
+
+export function addShopfronts(scene) {
+  const list = MANUAL.map(m => ({ ...m, st: styleOf(m.name), front: frontOf(m.name) }))
+    .concat(shopSigns().map(s => ({ ...s, front: frontOf(s.name) })));
+  let built = 0;
+  for (const s of list) {
+    const L = Math.hypot(s.nx, s.nz) || 1, nx = s.nx / L, nz = s.nz / L;
+    const F = { ox: s.x, oz: s.z, ux: -nz, uz: nx, nx, nz };
+    const y = th(s.x, s.z), w = Math.min(Math.max(s.w, 2.4), 7), h = w / 2, d = D(built);
+    const bg = s.st.bg, dark = '#22262a', timber = '#3a2a1c', brass = '#8a6b3a';
+    const panel = (u0, u1, y0, y1, c, dd = d) => SF.fbox('plain', F, u0, u1, y0, y1, dd - .03, dd, c, 'f');
+    const glow = (u0, u1, y0, y1, c, dd = d + .01) => SF.fbox('glow', F, u0, u1, y0, y1, dd - .02, dd, c, 'f');
+    const mull = (u, y0, y1, c = dark, dd = d + .02) => SF.fbox('metal', F, u - .045, u + .045, y0, y1, dd - .05, dd, c, 'f');
+    const canopy = (y0, proj, c) => { SF.fbox('metal', F, -h, h, y0, y0 + .12, d, d + proj, c); SF.fbox('plain', F, -h, h, y0 - .04, y0, d + proj - .06, d + proj, shade(c, .8)); };
+    const awning = (y0, proj, c) => { for (let i = 0; i < 3; i++) SF.fbox('plain', F, -h, h, y0 - i * .11, y0 - i * .11 + .1, d + i * proj / 3, d + (i + 1) * proj / 3, shade(c, .86 + i * .05)); };
+
+    switch (s.front) {
+      case 'glass':                                   /* convenience, supermarket: glass to the fascia, bright inside */
+        panel(-h, h, y, y + .42, '#3b3f42');
+        glow(-h + .06, h - .06, y + .42, y + 3.1, '#fdf6dd');
+        for (let u = -h + w / 3; u < h - .2; u += w / 3) mull(u, y + .42, y + 3.1);
+        panel(-.55, .55, y + .42, y + 2.5, '#cfd6d2');       /* the door leaf */
+        mull(-.62, y + .42, y + 2.55); mull(.62, y + .42, y + 2.55);
+        panel(-h, h, y + 3.1, y + 3.95, bg);
+        break;
+      case 'fast':                                    /* fast food and cafes: glazed, lit warm, awning out */
+        panel(-h, h, y, y + .3, '#2e3236');
+        glow(-h + .06, h - .06, y + .3, y + 2.9, '#fff3cf');
+        for (let u = -h + w / 2.5; u < h - .2; u += w / 2.5) mull(u, y + .3, y + 2.9);
+        awning(y + 3.0, 1.15, bg);
+        panel(-h, h, y + 3.05, y + 3.9, bg);
+        panel(-h, h, y + 3.9, y + 3.96, shade(bg, 1.25));
+        break;
+      case 'pub':                                     /* timber, frosted glass, dark green band */
+        panel(-h, h, y, y + 3.5, timber);
+        for (const k of [-1, 1]) { glow(k * w * .27 - .45, k * w * .27 + .45, y + 1.45, y + 2.55, '#ffe9b8', d + .02); mull(k * w * .27 - .5, y + 1.4, y + 2.6, '#241a12'); mull(k * w * .27 + .5, y + 1.4, y + 2.6, '#241a12'); }
+        panel(-.6, .6, y, y + 2.35, '#4a3524'); mull(-.66, y, y + 2.4, '#241a12'); mull(.66, y, y + 2.4, '#241a12');
+        panel(-h, h, y + 3.5, y + 3.62, '#1f3d2b');
+        break;
+      case 'dept':                                    /* tall display windows, brass mullions, canopy */
+        panel(-h, h, y, y + 1.05, '#23262a');
+        glow(-h + .1, h - .1, y + 1.05, y + 3.45, '#fbfaf4');
+        for (let u = -h + w / 4; u < h - .2; u += w / 4) mull(u, y + 1.05, y + 3.45, brass);
+        panel(-.75, .75, y, y + 2.6, '#2b2e31'); mull(-.8, y, y + 2.62, brass); mull(.8, y, y + 2.62, brass);
+        panel(-h, h, y + 3.45, y + 4.0, '#1b1c1e');
+        canopy(y + 3.95, 1.45, '#2a2a2c');
+        break;
+      case 'bank':                                    /* cool glass, and the ATM in the wall */
+        panel(-h, h, y, y + .35, '#33383c');
+        glow(-h + .06, h - .06, y + .35, y + 3.2, '#e8f1f5');
+        for (let u = -h + w / 4; u < h - .2; u += w / 4) mull(u, y + .35, y + 3.2);
+        SF.fbox('plain', F, h - 1.35, h - .35, y + .95, y + 2.2, d - .02, d + .12, '#2b3033');
+        glow(h - 1.15, h - .55, y + 1.35, y + 1.75, '#9fd8ff', d + .12);
+        panel(-h, h, y + 3.2, y + 3.95, bg);
+        break;
+      case 'pharm':                                   /* bright white, green cross */
+        panel(-h, h, y, y + .35, '#e6e8e4');
+        glow(-h + .08, h - .08, y + .35, y + 3.0, '#ffffff');
+        for (let u = -h + w / 3; u < h - .2; u += w / 3) mull(u, y + .35, y + 3.0, '#9aa39c');
+        SF.fbox('glow', F, -0.35, .35, y + 1.1, y + 1.8, d + .02, d + .04, '#2fae52');
+        SF.fbox('glow', F, -0.75, .75, y + 1.35, y + 1.55, d + .02, d + .04, '#2fae52');
+        panel(-h, h, y + 3.0, y + 3.9, bg);
+        break;
+      case 'fashion':                                 /* white boxes, thin dark frames */
+        panel(-h, h, y, y + .5, '#2a2c2e');
+        glow(-h + .08, h - .08, y + .5, y + 3.3, '#ffffff');
+        for (let u = -h + w / 3.5; u < h - .2; u += w / 3.5) mull(u, y + .5, y + 3.3, '#1d1f21');
+        panel(-h, h, y + 3.3, y + 4.0, bg);
+        break;
+      default:                                        /* everything else: a glazed shopfront */
+        panel(-h, h, y, y + .4, '#3a3e41');
+        glow(-h + .06, h - .06, y + .4, y + 3.05, '#f4ecd6');
+        mull(0, y + .4, y + 3.05);
+        panel(-h, h, y + 3.05, y + 3.9, bg);
+        break;
+    }
+    built++;
+  }
+  SF.build(scene);
+  return built;
 }

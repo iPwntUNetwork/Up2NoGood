@@ -3,7 +3,7 @@ import { stdMat } from './quality.js';
 import { THREE, slim, W, th, phys, setAO, clamp, lerp, MAT, inCross, inCore } from './core.js';
 import { buildGround } from './ground.js';
 import { buildGeneric, finishBuildings, buildSigns, buildArt, graffiti, signCount } from './buildings.js';
-import { addShopSigns } from './shopfronts.js';
+import { addShopSigns, addShopfronts } from './shopfronts.js';
 import { buildStation, buildCathedral, buildForum, buildFed } from './landmarks.js';
 import { buildProps } from './props.js';
 import { buildDpad } from './dpad.js';
@@ -53,7 +53,7 @@ async function start() {
   let baked = null, showAll = null; const bake = P => { if (!R.shadowMap.enabled) return; if (baked && Math.hypot(P.x - baked[0], P.z - baked[1]) < SR * (LITE ? .4 : .28)) return; baked = [P.x, P.z]; const y = th(P.x, P.z); L.target.position.set(P.x, y, P.z); L.position.copy(L.target.position).addScaledVector(sun, 420); L.updateMatrixWorld(); L.target.updateMatrixWorld(); R.shadowMap.needsUpdate = true; };
   { const sm = R.shadowMap, r0 = sm.render; /* culled objects still cast into the bake */ sm.render = (l, s, c) => { if (!sm.needsUpdate || !showAll) return r0.call(sm, l, s, c); const h = showAll(); for (const o of h) o.visible = true; r0.call(sm, l, s, c); for (const o of h) o.visible = false; }; }
 
-  await paint(); prepUnder(); const st = buildGround(scene); buildGeneric(); buildStation(scene); buildCathedral(scene); buildForum(scene); buildFed(scene, art[2]); const sig = buildProps(scene); st.build(scene); finishBuildings(scene); const shopCount = addShopSigns(); buildSigns(scene); buildArt(scene, art);
+  await paint(); prepUnder(); const st = buildGround(scene); buildGeneric(); buildStation(scene); buildCathedral(scene); buildForum(scene); buildFed(scene, art[2]); const sig = buildProps(scene); st.build(scene); finishBuildings(scene); const shopCount = addShopSigns(), frontCount = addShopfronts(scene); buildSigns(scene); buildArt(scene, art);
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh) punch(o); });
   await paint(); const city = initTiles(scene), detailC = initDetail(city, scene, W, sig); initMarks(city, scene); const under = initUnder(scene), cross = initCross(city, scene); const railway = initRail(city, scene, under); const metro = initMetro(scene, city);
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.matrixAutoUpdate === false) o.updateMatrix(); });
@@ -165,7 +165,7 @@ async function start() {
   };
 
   /* the whole product is this: the world, and the walker in it */
-  window.melbourne = { go, metro, layer, layers, signs: { total: signCount(), shops: shopCount }, under, underData: H.under, railData: H.rail, crossData: H.sx, city, detail: detailC, THREE, scene, camera: cam, renderer: R, player: P, physics: phys, keys: K, step, occlusion: occ, quality: { low: LOW, lite: LITE, min: MIN, gpu: GPU, get ratio() { return pr; } }, manual: false, graffiti: { surfaces: graffiti.surfaces, baseArt: graffiti.art, apply(id, image) { const m = graffiti.surfaces.get(id); if (!m) return null; const t = image && image.isTexture ? image : new THREE.CanvasTexture(image); t.colorSpace = THREE.SRGBColorSpace; m.material = stdMat({ map: t, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 }); m.receiveShadow = true; m.visible = true; return m; }, clear(id) { const m = graffiti.surfaces.get(id); if (m) m.visible = false; } } };
+  window.melbourne = { go, metro, layer, layers, signs: { total: signCount(), shops: shopCount, fronts: frontCount }, under, underData: H.under, railData: H.rail, crossData: H.sx, city, detail: detailC, THREE, scene, camera: cam, renderer: R, player: P, physics: phys, keys: K, step, occlusion: occ, quality: { low: LOW, lite: LITE, min: MIN, gpu: GPU, get ratio() { return pr; } }, manual: false, graffiti: { surfaces: graffiti.surfaces, baseArt: graffiti.art, apply(id, image) { const m = graffiti.surfaces.get(id); if (!m) return null; const t = image && image.isTexture ? image : new THREE.CanvasTexture(image); t.colorSpace = THREE.SRGBColorSpace; m.material = stdMat({ map: t, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 }); m.receiveShadow = true; m.visible = true; return m; }, clear(id) { const m = graffiti.surfaces.get(id); if (m) m.visible = false; } } };
   /* no startup page: the first frame is drawn above, the loop takes over here */
   /* a frame that throws is reported, not repeated forever in silence */
   let frameErrors = 0;
