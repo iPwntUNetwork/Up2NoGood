@@ -57,7 +57,11 @@ Collision and heights come from `melbourne.physics` (`phys.ray`, `seg`, `deck`, 
 `melbourne.manual = true` first), which is what a scripted camera or a test wants.
 
 ## Phones and tablets
-- Every phone and tablet gets the LITE tier (`src/quality.js`): about 380 m of the city is held around the player and freed behind, textures are smaller, far trees are plain, shadows cover a smaller area. Computers get full quality. Force a tier with `?lite`, `?low` or `?high`.
+- Every phone and tablet gets the LITE tier (`src/quality.js`): about 380 m of the city is held around the player and freed behind, textures are smaller, far trees are plain. **No shadow map at all** — a re-bake every few metres is the most expensive
+  thing on a phone, so shadows are desktop-only. Computers get full quality. Force a tier with `?lite`, `?low` or `?high`.
+- **The page has a weight budget.** `npm run build` keeps the wider network to the tiles within `METRO_KM` of the CBD (5 km, 431 of 4,056 tiles → 11.5 MB page, 7.5 MB gzipped, against 25.5 MB before), fails if the page goes over
+  `MAX_MB` (14), and remembers the tiles that were cut so a scan does not look for them again. `METRO_KM=3 npm run build` is 9.9 MB; `METRO_KM=0` ships the whole metro and needs `MAX_MB=30`. Stations past the cut still exist in the
+  index — `go()` will take you there, over empty ground.
 - If the browser runs out of memory and throws the page away, it opens again at the same spot in the MIN tier (no shadows, shorter view).
 - If the boot throws, the page shows one small red line at the bottom with the reason (`src/oops.js`) and posts it
   to `/__say` on `npm run serve`, which logs it; nothing is shown when the map comes up.

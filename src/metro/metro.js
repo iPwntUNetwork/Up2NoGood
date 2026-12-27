@@ -46,7 +46,10 @@ export function initMetro(scene, city, veh) {
   }
   /* decks carry their owner, so a swap can drop just the old ones */
   const near = (t, x, z) => Math.hypot(Math.max(t.x0 - x, 0, x - t.x0 - TS), Math.max(t.z0 - z, 0, z - t.z0 - TS));
-  const load = (i, j) => { const k = tk(i, j); let t = live.get(k); if (t) return t; t = decode(i, j); if (!t) return null; prep(t); t.low = Math.min(...t.h); t.mesh = []; t.inst = []; t.ek = []; t.wk = []; t.lod = -1; live.set(k, t); return t; };
+  /* tiles that were left out of the page at build time (the network is cut to METRO_KM) are remembered
+     here, so a scan does not go looking for the same missing element every time the player moves */
+  const gone = new Set();
+  const load = (i, j) => { const k = tk(i, j); let t = live.get(k); if (t) return t; if (gone.has(k)) return null; t = decode(i, j); if (!t) { gone.add(k); return null; } prep(t); t.low = Math.min(...t.h); t.mesh = []; t.inst = []; t.ek = []; t.wk = []; t.lod = -1; live.set(k, t); return t; };
   let job = null, lastScan = 1e9, sx = 1e9, sz = 1e9, want = [];
   const scan = P => { sx = P.x; sz = P.z; want = []; const n = Math.ceil(R1 / TS), i0 = Math.floor(P.x / TS), j0 = Math.floor(P.z / TS); for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) { const id = ids.get(tk(i, j)); if (id === undefined || id < 0) continue; const t = { x0: i * TS, z0: j * TS }, d = near(t, P.x, P.z); if (d < R1) want.push([d, i, j, d < R0 ? 0 : 1]); } want.sort((a, b) => a[0] - b[0]); for (const [k, t] of live) if (near(t, P.x, P.z) > R1 + (LITE ? 90 : 150)) { if (job && job.t === t) job = null; if (t.o) clear(t); live.delete(k); } };
   const next = P => { for (const [d, i, j, l] of want) { const t = live.get(tk(i, j)); if (!t || t.lod < 0) return [i, j, l]; if (l < t.lod) return [i, j, l]; if (l > t.lod && d > R0 + 60) return [i, j, l]; } return null; };

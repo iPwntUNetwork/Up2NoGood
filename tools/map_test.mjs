@@ -111,6 +111,25 @@ boot.scene.traverse(o => {
 });
 console.log('tier ' + (Q || 'default') + ', built in ' + (ms / 1000).toFixed(1) + ' s: ' + (tris / 1000 | 0) + 'k tris, ' + meshes + ' meshes, ' + inst + ' instanced, ' + lights + ' lights');
 
+/* --report: what is in the world, layer by layer, and then stop */
+if (process.argv.includes('--report')) {
+  const tri = o => {
+    const g = o.geometry; if (!g) return 0;
+    const n = g.index ? g.index.count : (g.attributes.position ? g.attributes.position.count : 0);
+    return (n / 3) * (o.isInstancedMesh ? o.count : 1);
+  };
+  const rows = [];
+  for (const [name, g] of Object.entries(boot.layers())) {
+    let t = 0, m = 0, inst = 0;
+    g.traverse(o => { if (!o.isMesh && !o.isLineSegments) return; m++; if (o.isInstancedMesh) inst++; t += tri(o); });
+    rows.push([name, t | 0, m, inst]);
+  }
+  rows.sort((a, b) => b[1] - a[1]);
+  console.log('tier ' + (Q || 'default') + ' — ' + (tris / 1000 | 0) + 'k tris, ' + meshes + ' meshes, ' + inst + ' instanced');
+  for (const [name, t, m, i] of rows) console.log('  ' + name.padEnd(24) + String(t).padStart(8) + ' tris ' + String(m).padStart(5) + ' meshes ' + String(i).padStart(4) + ' inst');
+  process.exit(0);
+}
+
 T('the world builds', () => {
   if (tris < 50000) throw Error('only ' + (tris | 0) + ' triangles in the scene');
   if (!boot.camera) throw Error('no camera');
@@ -158,6 +177,11 @@ T('the world is a set of named layers a feature can hang off', () => {
   if (!g.parent || !boot.scene.getObjectByName('test_layer')) throw Error('layer() did not put the group in the world');
   if (boot.layer('test_layer') !== g) throw Error('layer() made a second group for the same name');
   g.removeFromParent();
+});
+T('the phone tier does not pay for shadows', () => {
+  const lit = boot.quality.lite, on = !!boot.renderer.shadowMap.enabled;
+  if (lit && on) throw Error('the shadow map is on for LITE: a re-bake every few metres is the most expensive thing on a phone');
+  if (!lit && !on) throw Error('the shadow map is off for the full tier');
 });
 T('no people, traffic or transport are drawn', () => {
   const bad = [];
