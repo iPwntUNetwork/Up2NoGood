@@ -1,6 +1,7 @@
 import { LITE } from './quality.js';
 import { THREE, W, th, rng, MAT, Batch, Inst, geosOf, phys, lerp, clamp, shade, inRing, withAO, bbox, col } from './core.js';
 import { addSign } from './buildings.js';
+import { H } from './city/data.js';
 const G = fn => Object.entries(geosOf(fn)).map(([k, g]) => ({ geo: g, mat: MAT[k], tint: 1, cast: !['glow', 'clear', 'paint'].includes(k) }));
 const KH = .13;
 function rayKerb(x, z, dx, dz, max = 30) { let b = max; for (const k of W.kerb) for (let i = 0; i < k.length - 1; i++) { const a = k[i], c = k[i + 1], ex = c[0] - a[0], ez = c[1] - a[1], den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) continue; const qx = a[0] - x, qz = a[1] - z, t = (qx * ez - qz * ex) / den, u = (qx * dz - qz * dx) / den; if (t > .5 && t < b && u >= 0 && u <= 1) b = t; } return b; }
@@ -58,6 +59,43 @@ export function buildProps(scene) {
   const place = (inst, z, s, off, rot, c, rad, o = 0) => { const x = wall(z, s); if (x === null) return; const px = x - s * off; inst.add(px, th(px, z) + o, z, rot, 1, 1, 1, c); if (!o) phys.post(px, z, rad, -99, th(px, z) + 1.3); };
   for (const [z, s, c] of [[-24.6, -1, '#3f7a4d'], [-25.4, -1, '#b8423a'], [-49, 1, '#3f7a4d'], [-49.8, 1, '#e3b23c'], [-72, -1, '#3f7a4d'], [2.5, 1, '#3f7a4d']]) place(D, z, s, .42, s > 0 ? -Math.PI / 2 : Math.PI / 2, c, .38); place(Sk, -38, 1, .62, Math.PI / 2, '#3f8f86', .75); place(Sk, -64, 1, .62, Math.PI / 2, '#d0803a', .75); for (const [z, s, c] of [[-8, -1, '#2f6fb0'], [-8.4, -1, '#d94f4f'], [-57, -1, '#2f6fb0'], [-31, -1, '#e0b13c']]) { place(Cr, z, s, .3, r(), c, .2); if (r() < .7) place(Cr, z, s, .3, r(), c, 0, .29); }
   const fw = []; for (let z = 6; z > -86; z -= 11) { const a = wall(z, -1), b = wall(z - 3, 1); if (a === null || b === null) continue; const h = Math.max(th(a, z), th(b, z - 3)) + 6.4; let q = null; for (let i = 0; i <= 8; i++) { const t = i / 8, p = [lerp(a, b, t), h - Math.sin(t * Math.PI) * .45, z - 3 * t]; if (q) fw.push(...q, ...p); q = p; if (i > 0 && i < 8) B.rev('glow', p[0], p[2], [[.01, -.13], [.055, -.08], [.05, -.02], [.01, 0]], 6, '#ffe3a0', p[1]); } } { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(fw, 3)); scene.add(Object.assign(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#2b2f33' })), { name: 'hosier_festoon' })); }
+  /* ---------- street name posts and road signage ----------
+     The City of Melbourne hangs a white blade with black lettering on a grey post at the corner, and the
+     signs the street itself carries: the 40 limit, one-way arrows, tram and loading zones. One post every
+     ~120 m of each named CBD street, on the kerb side, blade facing along the street both ways. */
+  {
+    const NAMED = new Set(['Flinders Street', 'Flinders Lane', 'Collins Street', 'Little Collins Street', 'Bourke Street', 'Little Bourke Street',
+      'Lonsdale Street', 'Little Lonsdale Street', 'La Trobe Street', 'Swanston Street', 'Elizabeth Street', 'Queen Street', 'William Street',
+      'King Street', 'Spencer Street', 'Russell Street', 'Exhibition Street', 'Spring Street', 'Victoria Parade', 'Peel Street', 'Dudley Street']);
+    const EXTRA = [['40', '#f7f7f2', '#c8102e'], ['ONE WAY', '#f7f7f2', '#16181a'], ['TRAM', '#f7f7f2', '#1f5b3c'], ['LOADING ZONE', '#f7f7f2', '#16181a'], ['NO STANDING', '#f7f7f2', '#c8102e']];
+    let n = 0;
+    for (const [name, , lines] of H.streets) {
+      if (!NAMED.has(name)) continue;
+      for (const ln of lines) {
+        let run = 1e9;
+        for (let i = 1; i < ln.length; i++) {
+          const a = ln[i - 1], b = ln[i], seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (seg < .5) continue;
+          run += seg;
+          if (run < 120) continue;                                  // a post about every 120 m of frontage
+          run = 0;
+          const dx = (b[0] - a[0]) / seg, dz = (b[1] - a[1]) / seg, nx = -dz, nz = dx;
+          const x = b[0] + nx * 4.6, z = b[1] + nz * 4.6;
+          if (th(x, z) < -20 || !clearP(x, z)) continue;
+          const y = gy(x, z), rot = Math.atan2(nx, nz);
+          B.rev('metal', x, z, [[.055, 0], [.05, 2.9], [.04, 3.06]], 6, '#8a9296', y);   // the post
+          for (const s of [0, Math.PI])                                  // the blade, both faces
+            addSign(name, x + Math.sin(rot + s) * .07, y + 2.78, z + Math.cos(rot + s) * .07, rot + s, 1.6, .32, '#f4f4ee', '#141414');
+          if (n % 3 === 0) {                                             // and, on some posts, a road sign
+            const e = EXTRA[(n / 3 | 0) % EXTRA.length];
+            addSign(e[0], x + Math.sin(rot + Math.PI / 2) * .07, y + 2.2, z + Math.cos(rot + Math.PI / 2) * .07, rot + Math.PI / 2, .6, .6, e[1], e[2]);
+          }
+          phys.post(x, z, .07);
+          n++;
+        }
+      }
+    }
+  }
   D.build(scene); Sk.build(scene); Cr.build(scene); addSign('Hosier Lane', 28.3, th(29, 12.6) + 3.1, 12.95, 0, 1.5, .28, '#1f5b3c', '#ffffff');
   /* Fed Square + forecourt deck chairs, umbrellas */
   for (const [x, z, c] of [[-100, 118, '#e8b23c'], [-93, 124, '#d9574a'], [-78, 96, '#e8b23c'], [-74, 103, '#2f8f8f'], [-60, 128, '#d9574a'], [-50, 124, '#e8b23c'], [-42, 130, '#2f8f8f']]) { const y = gy(x, z); if (phys.near(x, z).some(o => o.t === 0 && Math.min(Math.hypot(o.ax - x, o.az - z), Math.hypot(o.bx - x, o.bz - z)) < 2)) continue; B.cyl('metal', x, y, z, .04, 2.6, '#e9e4d8', 6); B.rev('plain', x, z, [[1.5, 0], [.8, .32], [.02, .55]], 8, [c, shade(c, 1.1)], y + 2.2, 0, false); B.rev('plain', x, z, [[.02, .5], [1.5, -.01]], 8, shade(c, .8), y + 2.2, 0, false); B.cyl('wood', x, y + .7, z, .5, .05, '#c79a63', 10); phys.post(x, z, .5, -99, y + 1); }

@@ -63,15 +63,49 @@ export const B = new Batch('buildings'), FX = new Batch('fittings'); // FX: smal
 /* ---------- signs (one atlas) ---------- */
 const signs = []; const usedPoi = new Set();
 export function addSign(text, x, y, z, rot, w, h, bg, fg) { signs.push({ text, x, y, z, rot, w, h, bg, fg }); }
+export const signCount = () => signs.length;
 export function buildSigns(scene) {
-  const CW = 512, CH = 64, cols = 4, rows = Math.ceil(signs.length / cols); const c = document.createElement('canvas'); c.width = CW * cols; c.height = CH * rows; const x = c.getContext('2d');
-  const P = [], U = [], N = [], I = [];
-  signs.forEach((s, i) => {
-    const cx = (i % cols) * CW, cy = (i / cols | 0) * CH; x.fillStyle = s.bg; x.fillRect(cx, cy, CW, CH); x.fillStyle = s.fg; x.textAlign = 'center'; x.textBaseline = 'middle'; const asp = s.w / s.h; let fs = 44; x.font = `700 ${fs}px "Trebuchet MS",Verdana,sans-serif`; const sx = (CW / CH) / asp; const mw = x.measureText(s.text).width * sx; const k = Math.min(1, (CW - 40) / mw); x.save(); x.translate(cx + CW / 2, cy + CH / 2 + 2); x.scale(sx * k, k); x.fillText(s.text, 0, 0); x.restore();
-    const co = Math.cos(s.rot), si = Math.sin(s.rot), b = P.length / 3; for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { P.push(s.x + (u - .5) * s.w * co, s.y + (v - .5) * s.h, s.z - (u - .5) * s.w * si); N.push(si, 0, co); U.push((cx + 2 + u * (CW - 4)) / (CW * cols), 1 - (cy + CH - 1 - v * (CH - 2)) / (CH * rows)); } I.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  /* One atlas for every sign in the city. Cells are 384×48, five to a row, and a cell is shared by every
+     sign that carries the same words and colours — forty "Swanston Street" blades cost one cell — so the
+     shopfronts and the street signs both fit in one texture.
+
+     A sign is drawn into the biggest sub-rectangle of its cell that has the same width-to-height as the
+     face it goes on, and the quad's uv picks out exactly that rectangle. That is what keeps a 5:1 street
+     blade and a 1:1 speed sign from being stretched by the 8:1 cell they live in. */
+  const CW = 384, CH = 48, cols = 5, cell = new Map(), order = [];
+  for (const s of signs) {
+    const k = s.text + '|' + s.bg + '|' + s.fg;
+    if (!cell.has(k)) {
+      const q = s.w / s.h, rw = q <= CW / CH ? CH * q : CW, rh = q <= CW / CH ? CH : CW / q;
+      cell.set(k, { i: order.length, rw, rh, x0: (CW - rw) / 2, y0: (CH - rh) / 2 });
+      order.push(s);
+    }
+  }
+  const rows = Math.max(1, Math.ceil(order.length / cols));
+  const c = document.createElement('canvas'); c.width = CW * cols; c.height = CH * rows; const x = c.getContext('2d');
+  order.forEach((s, i) => {
+    const k = cell.get(s.text + '|' + s.bg + '|' + s.fg), cx = (i % cols) * CW, cy = (i / cols | 0) * CH;
+    x.fillStyle = s.bg; x.fillRect(cx, cy, CW, CH);
+    x.fillStyle = s.fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+    let fs = Math.min(k.rh * .78, 40);
+    x.font = `700 ${fs.toFixed(1)}px "Trebuchet MS",Verdana,sans-serif`;
+    while (x.measureText(s.text).width > k.rw - 8 && fs > 5) { fs *= .92; x.font = `700 ${fs.toFixed(1)}px "Trebuchet MS",Verdana,sans-serif`; }
+    x.fillText(s.text, cx + CW / 2, cy + CH / 2 + 1);
   });
+  const P = [], U = [], N = [], I = [];
+  for (const s of signs) {
+    const k = cell.get(s.text + '|' + s.bg + '|' + s.fg), cx = (k.i % cols) * CW + k.x0, cy = (k.i / cols | 0) * CH + k.y0;
+    const co = Math.cos(s.rot), si = Math.sin(s.rot), b = P.length / 3;
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      P.push(s.x + (u - .5) * s.w * co, s.y + (v - .5) * s.h, s.z - (u - .5) * s.w * si);
+      N.push(si, 0, co);
+      U.push((cx + u * k.rw) / (CW * cols), 1 - (cy + v * k.rh) / (CH * rows));
+    }
+    I.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
   const t = letGo(new THREE.CanvasTexture(slim(c))); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LITE ? 2 : 8; const m = new THREE.Mesh(g, stdMat({ map: t, roughness: .7 })); m.name = 'signage'; m.receiveShadow = true; scene.add(m);
+  signs.cells = order.length; signs.faces = signs.length;
 }
 
 /* ---------- facades ---------- */

@@ -183,6 +183,17 @@ T('the phone tier does not pay for shadows', () => {
   if (lit && on) throw Error('the shadow map is on for LITE: a re-bake every few metres is the most expensive thing on a phone');
   if (!lit && !on) throw Error('the shadow map is off for the full tier');
 });
+T('the shopfronts and street signs are on the map', () => {
+  const sg = boot.signs;
+  if (!sg) throw Error('no sign count on the world');
+  if (sg.shops < 250) throw Error('only ' + sg.shops + ' real shops got a sign');
+  if (sg.total < 450) throw Error('only ' + sg.total + ' signs in the atlas');
+  const mesh = boot.scene.getObjectByName('signage');
+  if (!mesh) throw Error('no signage mesh in the scene');
+  const n = mesh.geometry.index ? mesh.geometry.index.count / 6 : 0;
+  console.log('signs: ' + sg.shops + ' shops, ' + sg.total + ' total, ' + n + ' faces in the atlas mesh');
+  if (n < sg.total) throw Error('fewer sign faces drawn (' + n + ') than signs placed (' + sg.total + ')');
+});
 T('no people, traffic or transport are drawn', () => {
   const bad = [];
   boot.scene.traverse(o => {

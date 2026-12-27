@@ -71,6 +71,25 @@ Collision and heights come from `melbourne.physics` (`phys.ray`, `seg`, `deck`, 
   to `/__say` on `npm run serve`, which logs it; nothing is shown when the map comes up.
 - Memory and speed checks: `node tools/mem.mjs phone` or `tablet`, `node tools/longwalk.mjs`, `node tools/what.mjs`, `node tools/crash_check.mjs`. Add nothing that grows as you travel without freeing it.
 
+## Signage and shopfronts
+`src/shopfronts.js` reads the 1,927 named businesses in `city.bin` — City of Melbourne land-use register
+(CLUE): position, the direction the frontage faces, the sign width — and hangs a fascia on the real
+shops, nearest the middle of the city first, 300 of them. The chains get their own colours from a table
+(`7-Eleven`, `McDonald's`, `KFC`, `Hungry Jack's`, `Subway`, `Nando's`, `Grill'd`, `Guzman`, `Schnitz`,
+`Domino's`, `Starbucks`, the supermarkets, pharmacies, banks, department stores and streetwear), pubs,
+taverns, bars and clubs get pub colours, and every other name gets a colour that never changes for it.
+Myer and David Jones are placed by street address on Bourke Street Mall because the register does not
+carry them; nothing is invented for a brand the data has no location for.
+
+Street posts and road signage live in `src/props.js`: a grey post with a white, black-lettered blade
+facing both ways every ~120 m of the 21 named CBD streets, and on one post in three a 40 limit, a
+`ONE WAY`, `TRAM`, `LOADING ZONE` or `NO STANDING`.
+
+All of it is one texture. Signs are drawn into 384×48 cells, five to a row, a cell is shared by every
+sign with the same words and colours (forty `Swanston Street` blades cost one cell), and each sign's uv
+picks the largest sub-rectangle of its cell with the face's own aspect — which is what keeps a 5:1 street
+blade and a 1:1 speed sign from being stretched.
+
 ## Scale
 `npm run test:scale` measures the model against real-world dimensions and prints each one beside what
 it should be. It reads `scale.reference.json`; the survey data (`city.bin`, `index.bin`) is taken as
