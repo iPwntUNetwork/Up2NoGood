@@ -25,6 +25,36 @@ This is a map, not a game. There is no character, no traffic, no trains or trams
 - `window.melbourne` is the world for poking at from the console: `scene`, `camera`, `renderer`, `player` (`x, y, z, yaw, pitch`), `physics`, `keys`, `step(dt)`, `metro`, `under`, `city`, `detail`, `occlusion`, `quality`. `go("Box Hill")` or `go(x, z)` puts the walker somewhere; north is negative z, units are metres.
 - `metro` gives the wider network: `stations`, `routes`, `far(P)` (distance to the built-up edge, which sets the haze) and `has(x, z)`.
 
+## Layers
+Everything in the world is a named group, so a feature can be stacked on the map without touching a
+builder. `melbourne.layers()` lists what is loaded; `melbourne.layer(name)` returns one, creating it on
+the first call. A created group is parented to the same `surface` the city sits in, so it inherits the
+underground cut-away (the street is not drawn in the tunnels), the shadow bake and the distance culling.
+
+| layer | what is in it |
+| --- | --- |
+| `ground` | the ground mesh, kerbs, road surface, terrain |
+| `streets` | markings, crossings, lane ribs, signal poles |
+| `buildings` | every building shell, roofline and fitting |
+| `fittings` | shopfronts, doors, windows, signage panels |
+| `entrances` | station, arcade and shop entrance markers |
+| `station`, `rail_hall`, `st_pauls`, `fed_square`, `forum` | the landmarks and their interiors |
+| `under` | tunnels, underground platforms, escalators |
+| `metro` | the 4,056 packed tiles of the wider network |
+| `city` | the packed CBD block data, windows and lamps |
+| `street_infrastructure` | poles, bollards, bins, seats, trees, tram stops |
+| `graffiti_surfaces`, `graffiti_base_art` | the paintable wall panels and the artwork already on them |
+| `city_lamps`, `signal_lamps` | the instanced light pools |
+
+Adding a layer:
+```js
+const L = melbourne.layer('trams');          // a THREE.Group named 'trams', already in the scene
+L.add(thing);                                // meshes, lines, sprites, whatever
+```
+Collision and heights come from `melbourne.physics` (`phys.ray`, `seg`, `deck`, `ring`, `post`, `ground`,
+`ceilAt`) and `th(x, z)` for the terrain height; `melbourne.step(dt)` advances the world by hand (set
+`melbourne.manual = true` first), which is what a scripted camera or a test wants.
+
 ## Phones and tablets
 - Every phone and tablet gets the LITE tier (`src/quality.js`): about 380 m of the city is held around the player and freed behind, textures are smaller, far trees are plain, shadows cover a smaller area. Computers get full quality. Force a tier with `?lite`, `?low` or `?high`.
 - If the browser runs out of memory and throws the page away, it opens again at the same spot in the MIN tier (no shadows, shorter view).
