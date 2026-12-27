@@ -20,6 +20,7 @@
 
 ## The map
 This is a map, not a game. There is no character, no traffic, no trains or trams, no bikes, no people and no items: you walk the streets and the stations yourself, first person, with nothing drawn for you.
+- `npm run build` writes `index.html`; `npm run serve` then hands it out on `http://0.0.0.0:8080` (gzipped, no caching), which is all it takes to look at it.
 - Walk with the arrows or WASD, or the eight-way pad on a touch screen. Left and right turn on the spot, up and down walk. Drag anywhere on the picture to look round and up.
 - `src/main.js` is the whole application: it builds the world, walks the camera through it with `phys` collision, and streams the city and the metro tiles around it. There is no update loop to write; the frame is `move`, `view`, drawing.
 - `window.melbourne` is the world for poking at from the console: `scene`, `camera`, `renderer`, `player` (`x, y, z, yaw, pitch`), `physics`, `keys`, `step(dt)`, `metro`, `under`, `city`, `detail`, `occlusion`, `quality`. `go("Box Hill")` or `go(x, z)` puts the walker somewhere; north is negative z, units are metres.

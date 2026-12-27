@@ -4,7 +4,8 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "test:map": "node tools/map_test.mjs",
-    "test:cross": "node tools/cross_dump.mjs --check"
+    "test:cross": "node tools/cross_dump.mjs --check",
+    "serve": "node tools/serve.mjs"
   },
   "keywords": [],
   "author": "",
