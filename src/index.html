@@ -7,46 +7,7 @@
 #dpad{display:none;position:fixed;z-index:2;width:176px;height:176px;left:calc(22px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));touch-action:none}#dpad.show{display:block}
 #dpad .k{position:absolute;width:60px;height:60px;box-sizing:border-box;border-radius:16px;background:rgba(20,28,34,.5);border:1.5px solid rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;pointer-events:none}#dpad .k.on{background:rgba(255,255,255,.85)}#dpad svg{width:30px;height:30px;fill:#fff}#dpad .on svg{fill:#17202a}
 #dpad .u{left:58px;top:0}#dpad .d{left:58px;bottom:0}#dpad .l{left:0;top:58px}#dpad .r{right:0;top:58px}
-@media (orientation:portrait){#dpad{left:50%;margin-left:-88px;bottom:calc(30px + env(safe-area-inset-bottom))}}/* ---------- startup page ---------- */
-#load{position:fixed;inset:0;z-index:40;display:flex;overflow:hidden;background:#04120a;font:600 13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#8dff7a;-webkit-tap-highlight-color:transparent}
-#load.off{opacity:0;pointer-events:none;transition:opacity .45s ease}
-#load .art{display:none}
-#load .panel{flex:1 1 auto;max-width:640px;margin:0 auto;display:flex;flex-direction:column;justify-content:center;gap:12px;box-sizing:border-box;padding:26px 26px 22px;background:linear-gradient(90deg,rgba(4,18,10,0),rgba(4,18,10,.94) 26%);border-left:1px solid rgba(74,255,128,.16)}
-#load h1{margin:0;font:800 30px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;color:#5cff4d;text-shadow:0 0 16px rgba(92,255,77,.45)}
-#load h1 i{font-style:normal;color:#ff2fd0;text-shadow:0 0 16px rgba(255,47,208,.5)}
-#load .sub{margin:2px 0 8px;font:700 10.5px/1 ui-monospace,monospace;letter-spacing:.34em;color:#3fd96a;opacity:.85}
-#load .bar{height:10px;border:1px solid rgba(74,255,128,.4);border-radius:2px;padding:2px;overflow:hidden;background:rgba(10,40,20,.55)}
-#load .bar i{display:block;width:38%;height:100%;border-radius:1px;background:linear-gradient(90deg,rgba(92,255,77,.25),#5cff4d,rgba(92,255,77,.25));animation:bslide 1.15s ease-in-out infinite}
-@keyframes bslide{0%{transform:translateX(-100%)}100%{transform:translateX(285%)}}
-#load .rows{display:flex;flex-direction:column;gap:3px;min-height:104px;font-size:12px;color:#5df07d}
-#load .rows div{opacity:0;transform:translateY(4px);animation:bootin .34s ease forwards}
-#load .rows div:nth-child(1){animation-delay:.1s}#load .rows div:nth-child(2){animation-delay:.75s}#load .rows div:nth-child(3){animation-delay:1.6s}
-#load .rows div:nth-child(4){animation-delay:2.5s}#load .rows div:nth-child(5){animation-delay:3.6s}#load .rows div:nth-child(6){animation-delay:4.6s}
-@keyframes bootin{to{opacity:1;transform:none}}
-#load .rows b{color:#ff2fd0;font-weight:700}
-#load .rows .err{color:#ff6b7d;font-weight:700}
-#load .rows .slowly{color:#ffd35e}
-#load .rows .c{color:#9dffb4;opacity:.62;font-weight:600}
-#load .ft{margin-top:6px;font:600 10px/1.4 ui-monospace,monospace;letter-spacing:.12em;color:#3fd96a;opacity:.7}
-#load .cur{display:inline-block;width:7px;height:12px;background:#5cff4d;vertical-align:-2px;animation:blink 1s steps(1) infinite}
-@keyframes blink{50%{opacity:0}}
-#load::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(rgba(0,0,0,.20) 0 1px,rgba(0,0,0,0) 1px 3px)}
-@media (max-aspect-ratio:1/1){#load{flex-direction:column}#load .panel{flex:1 1 auto;padding:18px 20px 16px;background:linear-gradient(180deg,rgba(4,18,10,0),rgba(4,18,10,.95) 22%);border-left:0;border-top:1px solid rgba(74,255,128,.16)}#load .art{flex:1 1 auto}#load .rows{min-height:78px;font-size:11.5px}#load h1{font-size:26px}}
-@media (max-height:430px){#load .rows{gap:1px;font-size:11px}#load h1{font-size:22px}#load .sub{margin-bottom:4px}}
-</style></head><body><div id="load">
-  <div class="panel">
-    <h1>MELB<i>3</i>000</h1>
-    <div class="sub">WALKABLE MAP &middot; ONE FILE &middot; OFFLINE</div>
-    <div class="bar"><i></i></div>
-    <div class="rows">
-      <div>&gt; booting engine <span class="c">melbourne.city</span></div>
-      <div>&gt; loading 15,890 street names</div>
-      <div>&gt; laying 227 stations, 38 lines</div>
-      <div>&gt; streets, buildings, parks, tracks</div>
-      <div>&gt; <b>ACCESS GRANTED</b> <span class="cur"></span></div>
-    </div>
-    <div class="ft">CITY OF MELBOURNE &middot; MADE FROM OPEN DATA</div>
-  </div>
-</div><!--TILES-->
+@media (orientation:portrait){#dpad{left:50%;margin-left:-88px;bottom:calc(30px + env(safe-area-inset-bottom))}}
+</style></head><body><!--TILES-->
 <div id="credit">Map &copy; OpenStreetMap contributors &middot; City of Melbourne open data &middot; Geoscience Australia</div>
 <script>/*BUNDLE*/</script></body></html>
