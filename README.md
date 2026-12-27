@@ -121,13 +121,14 @@ Yarra in blue — and the circle shows the piece under the walker about eleven t
 `drawImage`, the street names that fall inside it, and the blip. It costs the world's frame budget nothing
 and cannot drift away from the streets.
 
-- **tap it once:** it opens full screen, `min(88vmin, 560px)`. The walker stands still while it is open, so
-  the arrow keys can scroll the map without doing two jobs at once.
+- **tap it once:** it opens full screen, `min(88vmin, 560px)`, showing **the whole modelled city at once** —
+  2 km across, Spencer Street to Spring Street and Victoria Street to the Yarra. Nothing to scroll: the
+  walker stands still while it is open.
 - **tap a spot on the open map:** you respawn there, snapped to the nearest street so you never land in a
   wall or on a roof, and the map closes.
-- **drag either size:** scrolls the map without moving you; walk away far enough and it follows you again.
+- **drag the corner map:** scrolls it without moving you; walk away far enough and it follows you again.
 - **✕, Escape, or a tap outside** closes the open map without moving you.
-- 380 m across when closed, 1.1 km when open, with a 200 m scale bar on the full map.
+- 380 m across when closed, the whole map when open, with a 200 m scale bar on the full map.
 - Street names are drawn along the streets, cut with an ellipsis where they would leave the circle, the way
   the maps in GTA do it. Only real streets are named — lanes are left unlabelled.
 - North is up: the grid is drawn axis-aligned because the model is.

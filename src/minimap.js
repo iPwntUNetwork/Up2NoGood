@@ -85,18 +85,20 @@ export function buildMinimap({ P, go }) {
   box.append(cv, cap, hint, shut); document.body.append(back, box);
   const gcv = cv.getContext && cv.getContext('2d');
 
-  const SMALL = 380, WIDE = 1100;                /* metres across the circle when closed / the map when open */
+  const SMALL = 380;                             /* metres across the circle when closed */
+  const FULL = SPAN - 24;                        /* the whole modelled city when open: there is nothing to scroll */
   const view = { x: P.x, z: P.z };
   let U = 1;   /* device px per CSS px, reset in size() */
   let ov = null, open = false, drag = null, moved = 0, last = 0, street = '', born = performance.now(), pid = null, capX = 1e9, capZ = 1e9, follow = true;
   let labels = null;
-  const span = () => open ? WIDE : SMALL;
+  const span = () => open ? FULL : SMALL;
   const dpr = () => Math.min(2, globalThis.devicePixelRatio || 1);
 
   const size = () => { const s = Math.max(48, box.clientWidth || 132); cv.width = cv.height = Math.round(s * dpr()); U = cv.width / s; };
   const clampView = () => {
-    view.x = Math.min(X0 + SPAN - 120, Math.max(X0 + 120, view.x));
-    view.z = Math.min(Z0 + SPAN - 120, Math.max(Z0 + 120, view.z));
+    const h = Math.min(SPAN / 2 - 20, span() / 2);   /* the whole city when open, so nothing moves */
+    view.x = Math.min(X0 + SPAN - h, Math.max(X0 + h, view.x));
+    view.z = Math.min(Z0 + SPAN - h, Math.max(Z0 + h, view.z));
   };
 
   /* the nearest named street, for the caption on the full map */
@@ -134,7 +136,7 @@ export function buildMinimap({ P, go }) {
     /* the street names that fall inside the picture: the important streets first, each put on the piece of
        itself nearest the middle of the map, cut with an ellipsis if it will not fit inside the circle */
     if (!labels) labels = labelStreets();
-    const fs = Math.round(10.5 * U), R = S * .46, half = sp * .52;
+    const fs = Math.round((open ? 8.5 : 10.5) * U), R = S * .46, half = sp * .52, pad = 7 * U;
     gcv.font = '700 ' + fs + 'px system-ui,-apple-system,Roboto,sans-serif';
     gcv.textAlign = 'center'; gcv.textBaseline = 'middle';
     const [px0, py0] = at(P.x, P.z), cand = [];
@@ -155,24 +157,35 @@ export function buildMinimap({ P, go }) {
     cand.sort((p, q) => (q[0].rank - p[0].rank) || (p[1].d - q[1].d));
     const placed = [];
     for (const [L, B] of cand) {
-      if (placed.length >= (open ? 9 : 4)) break;
+      if (placed.length >= (open ? 14 : 4)) break;
       const [lx, lz] = at(B.qx, B.qz);
       let a = B.a; if (a > Math.PI / 2) a -= Math.PI; else if (a < -Math.PI / 2) a += Math.PI;
       const dx = Math.cos(a), dz = Math.sin(a);
-      /* how much of a line through that point, running along the street, is inside the circle? */
-      const vx = lx - S / 2, vz = lz - S / 2;
-      const along = vx * dx + vz * dz, perp = Math.abs(-vx * dz + vz * dx);
-      const chord = Math.sqrt(Math.max(0, R * R - perp * perp));
-      const room = 2 * Math.max(0, chord - Math.abs(along));
-      if (room < fs * 2.4) continue;
-      if (lz < 22 * U || (open && lz > S - 34 * U)) continue;                 /* clear of the N and the scale */
-      if (Math.hypot(lx - px0, lz - py0) < 15 * U + room * .18) continue;      /* not under the blip */
+      /* both ends of the words have to be inside the picture: the circle when it is the corner map, the
+         square when it is open. Trim the name with an ellipsis until they are, or leave it off */
+      const inside = (qx, qy) => open
+        ? (qx > pad && qx < S - pad && qy > pad && qy < S - pad)
+        : ((qx - S / 2) * (qx - S / 2) + (qy - S / 2) * (qy - S / 2) < (R - 2 * U) * (R - 2 * U));
+      const fits = txt => {
+        const ex = gcv.measureText(txt).width / 2 * dx, ez = gcv.measureText(txt).width / 2 * dz;
+        return inside(lx - ex, lz - ez) && inside(lx + ex, lz + ez);
+      };
       let txt = L.name;
-      if (gcv.measureText(txt).width > room) {
-        while (txt.length > 3 && gcv.measureText(txt + '\u2026').width > room) txt = txt.slice(0, -1);
-        txt = txt.replace(/[\s,-]+$/, '') + '\u2026';
+      if (!fits(txt)) {
+        let base = L.name;
+        for (;;) {
+          base = base.slice(0, -1);
+          if (base.length < 4) { txt = ''; break; }
+          txt = base.replace(/[\s,-]+$/, '') + '\u2026';
+          if (fits(txt)) break;
+        }
+        if (!txt) continue;
       }
       const w = gcv.measureText(txt).width, h = fs * 1.15;
+      /* never across the blip: work out where the marker sits in the label's own frame */
+      const rbx = px0 - lx, rbz = py0 - lz;
+      const along = rbx * dx + rbz * dz, perp = Math.abs(-rbx * dz + rbz * dx);
+      if (perp < 9 * U + fs && Math.abs(along) < w / 2 + 11 * U) continue;
       /* the space a rotated line of text really takes, so two labels crossing are caught */
       const bw = Math.abs(w * dx) + Math.abs(h * dz), bh = Math.abs(w * dz) + Math.abs(h * dx);
       if (placed.some(r => Math.abs(r.x - lx) < (r.w + bw) / 2 + 3 * U && Math.abs(r.y - lz) < (r.h + bh) / 2 + 3 * U)) continue;
@@ -200,11 +213,7 @@ export function buildMinimap({ P, go }) {
     }
     if (!open) return;
 
-    /* open: the centre of the map is the place you would land, so mark it, and give the map a scale */
-    gcv.strokeStyle = 'rgba(255,255,255,.9)'; gcv.lineWidth = Math.max(2, 2.4 * U);
-    gcv.beginPath(); gcv.arc(S / 2, S / 2, 9 * U, 0, Math.PI * 2); gcv.stroke();
-    gcv.strokeStyle = '#0e1316'; gcv.lineWidth = Math.max(1, 1.2 * U);
-    gcv.beginPath(); gcv.arc(S / 2, S / 2, 9 * U, 0, Math.PI * 2); gcv.stroke();
+    /* open: a scale, so the size of the city means something */
     const bl = 200 / sp * S, bx0 = 14 * U, by0 = S - 16 * U;
     for (const [col, w] of [['rgba(255,255,255,.9)', Math.max(4, 4 * U)], ['#0e1316', Math.max(2, 2 * U)]]) {
       gcv.strokeStyle = col; gcv.lineWidth = w;
@@ -218,7 +227,9 @@ export function buildMinimap({ P, go }) {
 
   const show = v => {
     open = !!v; box.classList.toggle('open', v); back.hidden = !v;
-    if (v) { view.x = P.x; view.z = P.z; follow = true; clampView(); P.vx = P.vz = 0; }   /* he stops when the map opens */
+    /* open: the whole city in one picture, centred on it, nothing to slide */
+    if (v) { view.x = X0 + SPAN / 2; view.z = Z0 + SPAN / 2; follow = false; P.vx = P.vz = 0; }   /* he stops when the map opens */
+    else follow = true;
     size(); draw();
   };
 
