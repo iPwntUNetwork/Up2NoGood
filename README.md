@@ -115,21 +115,21 @@ closes both ends with bollards, puts in the seats and planter boxes that live th
 it with the department-store treatment above.
 
 ## The mini map
-`src/minimap.js` paints the whole city once into a 1024 square and hands a piece of it to a 132 px square
-in the top right corner about eleven times a second — one `drawImage` and a heading arrow, so it costs the
-world's frame budget nothing. Built land is light and the roads sit darker, the way a street directory
-reads, so a block is never an empty hole; the Yarra is drawn at 46 m.
+A round, GTA-style map in the top right corner (`src/minimap.js`). The whole city is painted once into a
+1024 square from the same street polylines the ground is built from — dark blocks, near-white streets, the
+Yarra in blue — and the circle shows the piece under the walker about eleven times a second: one
+`drawImage`, the street names that fall inside it, and the blip. It costs the world's frame budget nothing
+and cannot drift away from the streets.
 
-- **tap it anywhere:** you respawn there. The point is snapped to the nearest street, so you never land in
-  a wall or on a roof, and the shadow bake follows you.
-- **drag it:** scrolls the map without moving you. Once you have walked away from where you left it, it
-  goes back to following you.
-- **the corner-bracket button** (top left of the widget) opens the full map: `min(88vmin, 560px)`, **arrow keys and
-  dragging scroll it**, tapping a street respawns, ✕ / Escape / a tap outside closes it. The walker stands
-  still while it is open, so the arrows do not do two jobs at once.
-- 620 m across when closed, 1.2 km when open, with a 200 m scale bar.
-- The grid is drawn axis-aligned because the model is; the Hoddle Grid really sits 20.1° west of true
-  north, so the north arrow leans that much east of straight up.
+- **tap it:** you respawn there, snapped to the nearest street so you never land in a wall or on a roof.
+- **hold it:** the full map opens (`min(88vmin, 560px)`), where **arrow keys and dragging scroll it**, tapping
+  a street respawns, and ✕ / Escape / a tap outside closes it. The walker stands still while it is open, so
+  the arrows do not do two jobs at once.
+- **drag it:** scrolls either size without moving you; walk away far enough and it follows you again.
+- 380 m across when closed, 1.1 km when open, with a 200 m scale bar on the full map.
+- Street names are drawn along the streets, cut with an ellipsis where they would leave the circle, the way
+  the maps in GTA do it. Only real streets are named — lanes are left unlabelled.
+- North is up: the grid is drawn axis-aligned because the model is.
 
 ## Store addresses the register does not carry
 The City of Melbourne land-use register lists land uses, so department stores and shops inside shopping
