@@ -59,6 +59,10 @@ Collision and heights come from `melbourne.physics` (`phys.ray`, `seg`, `deck`, 
 ## Phones and tablets
 - Every phone and tablet gets the LITE tier (`src/quality.js`): about 380 m of the city is held around the player and freed behind, textures are smaller, far trees are plain. **No shadow map at all** — a re-bake every few metres is the most expensive
   thing on a phone, so shadows are desktop-only. Computers get full quality. Force a tier with `?lite`, `?low` or `?high`.
+- **Art panels are shipped at the size they are drawn.** The eight graffiti/sign panels were 1024×576 (1.34 MB); a phone
+  only ever draws them at 512 wide (`slim()` in `src/core.js` halves anything bigger), so they are 512×288 now, 355 kB
+  in total. `npm i --no-save sharp && node tools/shrink_art.mjs 768` rebuilds them bigger if a desktop build wants that;
+  the originals are in the git history.
 - **The page has a weight budget.** `npm run build` keeps the wider network to the tiles within `METRO_KM` of the CBD (5 km, 431 of 4,056 tiles → 11.5 MB page, 7.5 MB gzipped, against 25.5 MB before), fails if the page goes over
   `MAX_MB` (14), and remembers the tiles that were cut so a scan does not look for them again. `METRO_KM=3 npm run build` is 9.9 MB; `METRO_KM=0` ships the whole metro and needs `MAX_MB=30`. Stations past the cut still exist in the
   index — `go()` will take you there, over empty ground.
