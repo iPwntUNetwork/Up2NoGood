@@ -1,0 +1,104 @@
+# Melbourne CBD & Docklands Scale Model Reference Data
+# Boundary: Spring St, Victoria Pde, Peel/Dudley St, Harbour Esplanade, Yarra River
+
+categories:
+  buildings_and_terrain:
+    purpose: "3D meshes, building footprints, heights, LiDAR terrain, and architectural plans"
+    sources:
+      - name: "City of Melbourne 3D Textured Mesh"
+        url: "https://data.melbourne.vic.gov.au/explore/dataset/city-of-melbourne-3d-textured-mesh-photomesh-2020/"
+        what_its_for: "3D .obj building and bridge models with photographic roof and facade textures"
+        checked: false
+      - name: "City of Melbourne 3D Development Activity Model"
+        url: "https://www.developmentactivity.melbourne.vic.gov.au/"
+        what_its_for: "Interactive 3D city viewer for verifying building envelopes, heights, and street context"
+        checked: false
+      - name: "Vicmap Buildings"
+        url: "https://www.land.vic.gov.au/maps-and-spatial/spatial-data/vicmap-catalogue/vicmap-buildings"
+        what_its_for: "2D building footprint polygons and extruded building height attributes"
+        checked: false
+      - name: "City of Melbourne Building Outlines"
+        url: "https://housing-data-exchange.ahdap.org/organization/city-of-melbourne?organization=city-of-melbourne&tags=Buildings&tags=3D+Building+Model"
+        what_its_for: "2D building base polygons and extruded heights"
+        checked: false
+      - name: "Elvis Elevation and Depth (Geoscience Australia)"
+        url: "https://elevation.fsdf.org.au/"
+        what_its_for: "High-resolution LiDAR point clouds and Digital Surface Models (DSMs) for terrain and building heights"
+        checked: false
+      - name: "City of Melbourne Planning Register"
+        url: "https://www.melbourne.vic.gov.au/planning-register"
+        what_its_for: "Downloadable architectural elevation drawings, floor plans, and material schedules for modern buildings via street address"
+        checked: false
+      - name: "State Library Victoria Digital Archive"
+        url: "https://www.slv.vic.gov.au/"
+        what_its_for: "Historical architectural blueprints and elevation drawings for heritage CBD buildings and stations"
+        checked: false
+
+  railway_station_interiors:
+    purpose: "Station floor plans, concourse layouts, and underground platform diagrams"
+    sources:
+      - name: "Our Station Flinders Street Project"
+        url: "https://www.flindersstreetstation.com.au/concourse.php"
+        what_its_for: "Floor-by-floor interactive architectural layouts for Flinders Street Station (basement, concourse, upper floors, and roof)"
+        checked: false
+      - name: "Public Transport Victoria (PTV) Station Access Guides"
+        url: "https://www.ptv.vic.gov.au/"
+        what_its_for: "Internal layout maps, platform diagrams, and concourse structures for City Loop stations and Southern Cross"
+        checked: false
+
+  public_transport_network:
+    purpose: "Train tracks, tram lines, bus routes, and stop locations"
+    sources:
+      - name: "Public Transport Lines and Stops (Transport Victoria)"
+        url: "https://opendata.transport.vic.gov.au/dataset/public-transport-lines-and-stops"
+        what_its_for: "Exact GPS coordinates and vector lines for all train tracks, tram routes, bus routes, and stops"
+        checked: false
+      - name: "City of Melbourne Tram Tracks"
+        url: "https://discover.data.vic.gov.au/dataset/tram-tracks"
+        what_its_for: "Isolated vector geometry for tram track centerlines across the CBD"
+        checked: false
+      - name: "City Circle Tram Stops"
+        url: "https://data.melbourne.vic.gov.au/explore/dataset/city-circle-tram-stops/api/"
+        what_its_for: "Exact coordinates and stop details for the heritage City Circle route"
+        checked: false
+
+  street_fixtures_and_roads:
+    purpose: "Kerb lines, footpaths, streetlights, street trees, and urban furniture"
+    sources:
+      - name: "City of Melbourne Street Furniture Dataset"
+        url: "https://discover.data.vic.gov.au/dataset/street-furniture-including-bollards-bicycle-rails-bins-drinking-fountains-horse-troughs-planter"
+        what_its_for: "Exact coordinates and model types for bollards, bike hoops, bins, drinking fountains, benches, planters, and horse troughs"
+        checked: false
+      - name: "City of Melbourne Urban Forest"
+        url: "https://data.melbourne.vic.gov.au/"
+        what_its_for: "Exact GPS location, species, age, and trunk diameter for every street tree"
+        checked: false
+      - name: "City of Melbourne Street Lighting"
+        url: "https://data.melbourne.vic.gov.au/"
+        what_its_for: "Exact coordinates and pole types for all CBD streetlights"
+        checked: false
+      - name: "City of Melbourne Road Corridors"
+        url: "https://data.melbourne.vic.gov.au/"
+        what_its_for: "Exact vector boundaries for kerbs, footpaths, road widths, and median strips"
+        checked: false
+
+  graffiti_murals_and_shopfronts:
+    purpose: "Laneway street art, ground-floor business directories, and shopfront signage textures"
+    sources:
+      - name: "Street Art Cities Melbourne"
+        url: "https://streetartcities.com/cities/melbourne"
+        what_its_for: "Over 3,600 geolocated photos and exact locations of laneway graffiti and murals"
+        checked: false
+      - name: "City of Melbourne Outdoor Artworks"
+        url: "https://discover.data.vic.gov.au/dataset/outdoor-artworks"
+        what_its_for: "Coordinates and details for commissioned murals, street art, and public sculptures"
+        checked: false
+      - name: "City of Melbourne CLUE (Census of Land Use and Employment)"
+        url: "https://data.melbourne.vic.gov.au/"
+        what_its_for: "Ground-floor business names, shopfront addresses, and industry types across the CBD"
+        checked: false
+      - name: "Mapillary"
+        url: "https://www.mapillary.com/"
+        what_its_for: "Open-source, downloadable ground-level street photography for capturing flat shopfront graphics and signage"
+        checked: false
+ops@lab:~/u2ng-local
