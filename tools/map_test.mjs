@@ -5,6 +5,10 @@
    geometry change breaks first — the boot.
 
        npm i --no-save jsdom && node tools/map_test.mjs        (or: npm run test:map)
+       MAP_Q=?lite npm run test:map                            (or: npm run test:lite)
+
+   MAP_Q is the query string the page is loaded with, so the phone tier (?lite) and the forced tiers
+   get the same treatment as the default one: they are different code paths, not different settings.
 
    Checks: it boots, it puts real geometry in the scene, the camera is where the player is, and the
    keys walk the player. Prints PASS/FAIL per check, exits 1 on any failure, and dumps the last thing
@@ -27,13 +31,14 @@ fs.writeFileSync(out, r.outputFiles[0].text);
 const tiles = fs.readFileSync('src/metro/tiles.txt', 'utf8').trim().split('\n');
 const few = tiles.slice(0, 24).map((t, i) => `<script type="t" id="m${i}">${t}</script>`).join('\n');
 const html = fs.readFileSync('src/index.html', 'utf8').replace('<!--TILES-->', () => few);
+const Q = process.env.MAP_Q || '';
 
 const vc = new VirtualConsole();
 const errors = [], said = [];
 vc.on('jsdomError', e => errors.push('jsdom: ' + e.message));
 vc.on('error', (...a) => said.push('console: ' + a.map(x => (x && x.message) || x).join(' ').slice(0, 200)));
 process.on('unhandledRejection', e => said.push('rejection: ' + String((e && (e.stack || e.message)) || e).split('\n')[0].slice(0, 200)));
-const dom = new JSDOM(html, { url: 'http://localhost/', pretendToBeVisual: true, virtualConsole: vc });
+const dom = new JSDOM(html, { url: 'http://localhost/' + Q, pretendToBeVisual: true, virtualConsole: vc });
 const win = dom.window;
 const put = (k, v) => { try { Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true }); } catch (e) { } };
 put('window', win); put('document', win.document); put('navigator', win.navigator);
@@ -104,7 +109,7 @@ boot.scene.traverse(o => {
   const n = g.index ? g.index.count : (g.attributes.position ? g.attributes.position.count : 0);
   tris += (n / 3) * (o.isInstancedMesh ? o.count : 1);
 });
-console.log('built in ' + (ms / 1000).toFixed(1) + ' s: ' + (tris / 1000 | 0) + 'k tris, ' + meshes + ' meshes, ' + inst + ' instanced, ' + lights + ' lights');
+console.log('tier ' + (Q || 'default') + ', built in ' + (ms / 1000).toFixed(1) + ' s: ' + (tris / 1000 | 0) + 'k tris, ' + meshes + ' meshes, ' + inst + ' instanced, ' + lights + ' lights');
 
 T('the world builds', () => {
   if (tris < 50000) throw Error('only ' + (tris | 0) + ' triangles in the scene');
@@ -116,6 +121,8 @@ T('nothing is in the way: no startup page, no overlay', () => {
   const named = fixed.map(e => e.id || e.tagName).join(' ');
   if (/load|splash/i.test(named)) throw Error('a startup overlay is in the body: ' + named);
   if (!win.document.querySelector('canvas')) throw Error('the map did not put a canvas in the page');
+  const oopsEl = win.document.getElementById('oops');                 // the page only shows this when it fails
+  if (oopsEl) throw Error('the page reported a failure: ' + oopsEl.textContent.replace(/\s+/g, ' '));
 });
 T('the camera is at the player, at eye height', () => {
   const P = boot.player, c = boot.camera;

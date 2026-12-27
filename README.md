@@ -59,10 +59,16 @@ Collision and heights come from `melbourne.physics` (`phys.ray`, `seg`, `deck`, 
 ## Phones and tablets
 - Every phone and tablet gets the LITE tier (`src/quality.js`): about 380 m of the city is held around the player and freed behind, textures are smaller, far trees are plain, shadows cover a smaller area. Computers get full quality. Force a tier with `?lite`, `?low` or `?high`.
 - If the browser runs out of memory and throws the page away, it opens again at the same spot in the MIN tier (no shadows, shorter view).
+- If the boot throws, the page shows one small red line at the bottom with the reason (`src/oops.js`) and posts it
+  to `/__say` on `npm run serve`, which logs it; nothing is shown when the map comes up.
 - Memory and speed checks: `node tools/mem.mjs phone` or `tablet`, `node tools/longwalk.mjs`, `node tools/what.mjs`, `node tools/crash_check.mjs`. Add nothing that grows as you travel without freeing it.
 
 ## Tests
 `node tools/map_test.mjs` (or `npm run test:map`) boots the whole map headless: it bundles `src/main.js` with three's renderer swapped for a recorder (`tools/three-stub.mjs`), puts the page in jsdom, builds the world and checks that it draws real geometry, that the camera is at the walker's eye height, that the keys walk and turn him and that the metro tiles stream in. It needs `npm ci` and `npm i --no-save jsdom`.
+`npm run test:lite` runs the same boot on the phone tier (`MAP_Q=?lite`). LITE is a different code path — less
+geometry held around the player, props culled by name, window geometry swapped — and a boot that fails there is
+invisible on a phone, so it gets its own run. `MAP_Q=?min` for the tier the page falls back to after a crash.
+
 `npm run test:cross` reads the packed Southern Cross model and checks the interior heights and handrails.
 
 The browser scripts need `npm ci` with the dev packages and `npx playwright install chromium`. The scripts hold the folder they were written in; from your copy run `sed -i "s#/home/user/melbourne#$PWD#g" tools/*.mjs tools/*.py` once.

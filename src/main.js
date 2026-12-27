@@ -15,6 +15,7 @@ import { initCross } from './city/cross.js';
 import { initRail } from './city/rail.js';
 import { initMetro } from './metro/metro.js';
 import { initUnder, prepUnder, punch } from './city/under.js';
+import { oops, catchBoot } from './oops.js';
 import { SHOPIN, ROOMIN } from './interiors.js';
 import { showFits } from './flinders.js';
 import ao from './ao.png'; import m1 from './art/m1.jpg'; import m2 from './art/m2.jpg'; import m3 from './art/m3.jpg'; import m4 from './art/m4.jpg'; import m5 from './art/m5.jpg'; import m6 from './art/m6.jpg'; import m7 from './art/m7.jpg'; import m8 from './art/m8.jpg';
@@ -123,11 +124,14 @@ async function start() {
       if (LITE && !MIN && warm > 5 && cut < 2 && fps < (cut ? 30 : 36) && ++starved > 2) trim(); else if (fps > 44) starved = 0;
       if (dbg) dbg.textContent = fps.toFixed(0) + ' fps  ' + (t1 - t0).toFixed(1) + '+' + (performance.now() - t1).toFixed(1) + ' ms  ' + R.info.render.calls + ' draws  ' + (R.info.render.triangles / 1000 | 0) + 'k tris  pr ' + wantPr.toFixed(2) + '  ' + (MIN ? 'min' : LITE ? 'lite' : LOW ? 'low' : 'high') + (cut ? ' cut' : '') + '  ' + (city.cull.list.filter(e => e.on).length) + '/' + city.cull.list.length + ' blocks'; } acc = 0; fn = 0; } };
   /* mobile budget: drop small props past ~95 m, and trains whenever the station hides them */
-  const small = []; if (mobile) scene.traverse(o => { if (o.isInstancedMesh && /^(bollard|bike_hoop|seat|litter_bin|planter|drinking|phone|post_box|hydrant|street_cab|bluestone|info_|wheelie|dumpster|milk|fare_|)/.test(o.name)) small.push([o, o.boundingSphere.center, o.boundingSphere.radius]); }); let tick = 0;
+  /* three leaves an instanced mesh's bounding sphere null until something asks for it, and the frustum
+     only asks during the first render — so ask here, once, before anything reads it */
+  const ball = o => o.boundingSphere || (o.computeBoundingSphere && o.computeBoundingSphere(), o.boundingSphere || (o.boundingSphere = { center: new THREE.Vector3(), radius: 1e4 }));
+  const small = []; if (mobile) scene.traverse(o => { if (o.isInstancedMesh && /^(bollard|bike_hoop|seat|litter_bin|planter|drinking|phone|post_box|hydrant|street_cab|bluestone|info_|wheelie|dumpster|milk|fare_|)/.test(o.name)) { const B = ball(o); small.push([o, B.center, B.radius]); } }); let tick = 0;
   /* detail by distance: far windows keep only their outward faces, far building fittings are skipped */
   const flat = new Map(), front = g => { let f = flat.get(g); if (!f) { f = g.clone(); const n = g.attributes.normal, I = []; for (let i = 0; i < g.index.count; i += 3) { const a = g.index.getX(i); if (n.getZ(a) > .5) I.push(a, g.index.getX(i + 1), g.index.getX(i + 2)); } f.setIndex(I); flat.set(g, f); } return f; };
   const occ = buildOcclusion(scene); showAll = () => { const h = []; const near = (x, z, r) => Math.hypot(x - P.x, z - P.z) < SR * 1.5 + r + 60; for (const e of occ.list) if (!e.o.visible && e.o.castShadow) h.push(e.o); for (const e of city.cull.list) if (near(e.x, e.z, e.r + 100)) for (const m of e.o) if (m && !m.visible && m.castShadow) h.push(m); return h; };
-  const wins = [], fit = []; scene.traverse(o => { if (o.isInstancedMesh && /^win_/.test(o.name)) wins.push({ o, hi: o.geometry, lo: front(o.geometry), mat: o.material, room: o.material === SHOPIN ? 2 : o.material === ROOMIN ? 1 : 0, c: o.boundingSphere.center, r: o.boundingSphere.radius }); else if (o.isMesh && /^fittings/.test(o.name)) { o.geometry.computeBoundingSphere(); fit.push([o, o.geometry.boundingSphere.center, o.geometry.boundingSphere.radius]); } });
+  const wins = [], fit = []; scene.traverse(o => { if (o.isInstancedMesh && /^win_/.test(o.name)) wins.push({ o, hi: o.geometry, lo: front(o.geometry), mat: o.material, room: o.material === SHOPIN ? 2 : o.material === ROOMIN ? 1 : 0, c: ball(o).center, r: ball(o).radius }); else if (o.isMesh && /^fittings/.test(o.name)) { o.geometry.computeBoundingSphere(); fit.push([o, o.geometry.boundingSphere.center, o.geometry.boundingSphere.radius]); } });
   const detail = () => { for (const w of wins) { const e = Math.hypot(w.c.x - P.x, w.c.z - P.z) - w.r; w.o.geometry = e > (mobile ? 12 : 45) ? w.lo : w.hi; if (LOW) { if (w.room) w.o.material = e < (w.room === 2 ? 15 : -8) ? w.mat : MAT.glass; else w.o.userData.far = e >= 75; } } for (const [o, c, r] of fit) o.userData.far = Math.hypot(c.x - P.x, c.z - P.z) - r >= (LOW ? 20 : mobile ? 45 : 110); };
   const cull = () => { if (tick++ % 10) return; detail(); { for (const [o, c, r] of small) o.userData.far = Math.hypot(c.x - P.x, c.z - P.z) - r >= (LOW ? 55 : 95); for (const e of occ.list) if (e.o.userData.far) e.o.visible = false; occ.update(P); } };
   /* the GPU has its own copy of everything that never changes: let go of ours */
@@ -162,8 +166,10 @@ async function start() {
   /* the whole product is this: the world, and the walker in it */
   window.melbourne = { go, metro, layer, layers, under, underData: H.under, railData: H.rail, crossData: H.sx, city, detail: detailC, THREE, scene, camera: cam, renderer: R, player: P, physics: phys, keys: K, step, occlusion: occ, quality: { low: LOW, lite: LITE, min: MIN, gpu: GPU, get ratio() { return pr; } }, manual: false, graffiti: { surfaces: graffiti.surfaces, baseArt: graffiti.art, apply(id, image) { const m = graffiti.surfaces.get(id); if (!m) return null; const t = image && image.isTexture ? image : new THREE.CanvasTexture(image); t.colorSpace = THREE.SRGBColorSpace; m.material = stdMat({ map: t, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 }); m.receiveShadow = true; m.visible = true; return m; }, clear(id) { const m = graffiti.surfaces.get(id); if (m) m.visible = false; } } };
   /* no startup page: the first frame is drawn above, the loop takes over here */
-  R.setAnimationLoop(t => { if (!window.melbourne.manual) frame(t); });
+  /* a frame that throws is reported, not repeated forever in silence */
+  let frameErrors = 0;
+  R.setAnimationLoop(t => { try { if (!window.melbourne.manual) frame(t); } catch (e) { if (frameErrors++ < 3) oops('stopped drawing', e); } });
 }
 /* there is no startup page to wait for: the map itself is the whole document, so go straight in.
    Anything that goes wrong is left in the console. */
-start().catch(e => console.error(e));
+catchBoot(); start().catch(e => oops('did not start', e));
