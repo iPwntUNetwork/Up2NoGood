@@ -129,6 +129,19 @@ T('turning turns him', () => {
   boot.keys.r = 0;
   if (Math.abs(P.yaw - y) < .2) throw Error('holding right turned him ' + (P.yaw - y).toFixed(3) + ' rad');
 });
+T('the world is a set of named layers a feature can hang off', () => {
+  const L = boot.layers();
+  const names = Object.keys(L).sort();
+  console.log('layers: ' + names.join(' '));
+  for (const n of ['ground', 'buildings', 'streets', 'station', 'under']) {
+    if (!L[n]) throw Error('no ' + n + ' layer, only: ' + names.join(' '));
+  }
+  const g = boot.layer('test_layer');
+  if (g.name !== 'test_layer') throw Error('layer() returned ' + g.name);
+  if (!g.parent || !boot.scene.getObjectByName('test_layer')) throw Error('layer() did not put the group in the world');
+  if (boot.layer('test_layer') !== g) throw Error('layer() made a second group for the same name');
+  g.removeFromParent();
+});
 T('no people, traffic or transport are drawn', () => {
   const bad = [];
   boot.scene.traverse(o => {

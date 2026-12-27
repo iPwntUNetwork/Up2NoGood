@@ -122,7 +122,7 @@ async function start() {
       if (LITE && !MIN && warm > 5 && cut < 2 && fps < (cut ? 30 : 36) && ++starved > 2) trim(); else if (fps > 44) starved = 0;
       if (dbg) dbg.textContent = fps.toFixed(0) + ' fps  ' + (t1 - t0).toFixed(1) + '+' + (performance.now() - t1).toFixed(1) + ' ms  ' + R.info.render.calls + ' draws  ' + (R.info.render.triangles / 1000 | 0) + 'k tris  pr ' + wantPr.toFixed(2) + '  ' + (MIN ? 'min' : LITE ? 'lite' : LOW ? 'low' : 'high') + (cut ? ' cut' : '') + '  ' + (city.cull.list.filter(e => e.on).length) + '/' + city.cull.list.length + ' blocks'; } acc = 0; fn = 0; } };
   /* mobile budget: drop small props past ~95 m, and trains whenever the station hides them */
-  const small = []; if (mobile) scene.traverse(o => { if (o.isInstancedMesh && /^(bollard|bike_hoop|seat|litter_bin|planter|drinking|phone|post_box|hydrant|street_cab|bluestone|info_|wheelie|dumpster|milk|fare_|car:|van:)/.test(o.name)) small.push([o, o.boundingSphere.center, o.boundingSphere.radius]); }); let tick = 0;
+  const small = []; if (mobile) scene.traverse(o => { if (o.isInstancedMesh && /^(bollard|bike_hoop|seat|litter_bin|planter|drinking|phone|post_box|hydrant|street_cab|bluestone|info_|wheelie|dumpster|milk|fare_|)/.test(o.name)) small.push([o, o.boundingSphere.center, o.boundingSphere.radius]); }); let tick = 0;
   /* detail by distance: far windows keep only their outward faces, far building fittings are skipped */
   const flat = new Map(), front = g => { let f = flat.get(g); if (!f) { f = g.clone(); const n = g.attributes.normal, I = []; for (let i = 0; i < g.index.count; i += 3) { const a = g.index.getX(i); if (n.getZ(a) > .5) I.push(a, g.index.getX(i + 1), g.index.getX(i + 2)); } f.setIndex(I); flat.set(g, f); } return f; };
   const occ = buildOcclusion(scene); showAll = () => { const h = []; const near = (x, z, r) => Math.hypot(x - P.x, z - P.z) < SR * 1.5 + r + 60; for (const e of occ.list) if (!e.o.visible && e.o.castShadow) h.push(e.o); for (const e of city.cull.list) if (near(e.x, e.z, e.r + 100)) for (const m of e.o) if (m && !m.visible && m.castShadow) h.push(m); return h; };
@@ -135,8 +135,31 @@ async function start() {
   /* show a real picture behind the splash before it fades, so nothing flashes blue */
   try { R.render(scene, cam); } catch (e) { console.error(e); }
   /* developer hooks for the next stage: graffiti layers bind to named wall panels */
+  /* ---------- layers ----------
+     Everything in the world hangs off a named group: ground, streets, buildings, station, under,
+     metro and so on. `layers` lists them, and `layer(name)` hands one back, making it on the first
+     call. A group made this way is parented to the same `surface` the city sits in, so it gets the
+     underground cut-away, the shadow bake and the culling for free — the place to stack a feature
+     layer on the map without touching any of the builders. */
+  const made = new Map();
+  const layer = name => {
+    let g = made.get(name);
+    if (!g) {
+      scene.traverse(o => { if (!g && o.name === name && o !== surface) g = o; });
+      if (!g) { g = new THREE.Group(); g.name = name; surface.add(g); }
+      made.set(name, g);
+    }
+    return g;
+  };
+  const layers = () => {
+    const m = {};
+    for (const o of scene.children) if (o.name && o !== surface) m[o.name] = o;
+    for (const o of surface.children) if (o.name && o.isGroup) m[o.name] = o;
+    return m;
+  };
+
   /* the whole product is this: the world, and the walker in it */
-  window.melbourne = { go, metro, under, underData: H.under, railData: H.rail, crossData: H.sx, city, detail: detailC, THREE, scene, camera: cam, renderer: R, player: P, physics: phys, keys: K, step, occlusion: occ, quality: { low: LOW, lite: LITE, min: MIN, gpu: GPU, get ratio() { return pr; } }, manual: false, graffiti: { surfaces: graffiti.surfaces, baseArt: graffiti.art, apply(id, image) { const m = graffiti.surfaces.get(id); if (!m) return null; const t = image && image.isTexture ? image : new THREE.CanvasTexture(image); t.colorSpace = THREE.SRGBColorSpace; m.material = stdMat({ map: t, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 }); m.receiveShadow = true; m.visible = true; return m; }, clear(id) { const m = graffiti.surfaces.get(id); if (m) m.visible = false; } } };
+  window.melbourne = { go, metro, layer, layers, under, underData: H.under, railData: H.rail, crossData: H.sx, city, detail: detailC, THREE, scene, camera: cam, renderer: R, player: P, physics: phys, keys: K, step, occlusion: occ, quality: { low: LOW, lite: LITE, min: MIN, gpu: GPU, get ratio() { return pr; } }, manual: false, graffiti: { surfaces: graffiti.surfaces, baseArt: graffiti.art, apply(id, image) { const m = graffiti.surfaces.get(id); if (!m) return null; const t = image && image.isTexture ? image : new THREE.CanvasTexture(image); t.colorSpace = THREE.SRGBColorSpace; m.material = stdMat({ map: t, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 }); m.receiveShadow = true; m.visible = true; return m; }, clear(id) { const m = graffiti.surfaces.get(id); if (m) m.visible = false; } } };
   bootStep('ready'); bootDone();
   R.setAnimationLoop(t => { if (!window.melbourne.manual) frame(t); });
 }

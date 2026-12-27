@@ -1,8 +1,0 @@
-import { chromium } from 'playwright';
-const L=JSON.parse(process.argv[2]);
-for(let i=0;i<L.length;i+=2){const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1120,height:630}});p.on('pageerror',e=>console.log(e.stack.slice(0,500)));p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|GL Driver/.test(m.text()))console.log(m.text().slice(0,400))});await p.goto('file:///home/user/melbourne/index.html');await p.waitForFunction(()=>window.melbourne,null,{timeout:120000});
-for(const s of L.slice(i,i+2)){await p.evaluate(s=>{const m=melbourne;m.manual=true;for(let i=0;i<(s.n||20);i++)m.step(.033);
-if(s.tram!=null){const c=m.vehicles.trams[s.tram],k=c.cars[s.car??c.cars.length-1].o,a=k.rotation.y,q=(u,y,v)=>[k.position.x+Math.cos(a)*u+Math.sin(a)*v,k.position.y+y,k.position.z-Math.sin(a)*u+Math.cos(a)*v];m.camera.position.set(...q(...s.from));m.camera.lookAt(...q(...s.to))}
-if(s.line){const Q=m.people.list,seen={};let n=0;for(const p of Q){if(p.look.t in seen)continue;seen[p.look.t]=1;const t=p.look.t;p.x=s.line[0]+(t-4)*(s.gap||.85);p.z=s.line[1];p.y=m.physics.ground(p.x,p.z,2)+.02;p.rot=s.rot??0;p.vis=1;p.am=s.walk??0;p.ph=t*.8;if(s.pose!=null)p.pose=s.pose}m.camera.position.set(...s.cam.slice(0,3));m.camera.lookAt(...s.cam.slice(3))}
-else if(s.cam){m.camera.position.set(...s.cam.slice(0,3));m.camera.lookAt(...s.cam.slice(3))}
-if(s.fov){m.camera.fov=s.fov;m.camera.updateProjectionMatrix()}m.camera.updateMatrixWorld();m.people.cull(m.camera);m.renderer.setPixelRatio(1);m.renderer.render(m.scene,m.camera)},s);await p.screenshot({path:`/tmp/s_${s.o}.png`})}await b.close()}
