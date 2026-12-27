@@ -1,0 +1,155 @@
+/* Headless boot of the map itself.
+   Bundles src/main.js with three's WebGLRenderer swapped for a recorder (tools/three-stub.mjs), puts
+   the page in jsdom, and lets the whole world build: ground, buildings, props, stations, the packed
+   city and the metro tiles. Nothing is drawn, so this runs anywhere, and it catches the thing a
+   geometry change breaks first — the boot.
+
+       npm i --no-save jsdom && node tools/map_test.mjs        (or: npm run test:map)
+
+   Checks: it boots, it puts real geometry in the scene, the camera is where the player is, and the
+   keys walk the player. Prints PASS/FAIL per check, exits 1 on any failure, and dumps the boot log
+   from the splash page if the build throws. */
+import { build } from 'esbuild';
+import { JSDOM, VirtualConsole } from 'jsdom';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+const out = path.join(os.tmpdir(), 'u2-map-test-bundle.mjs');
+const r = await build({
+  entryPoints: ['src/main.js'], bundle: true, write: false, format: 'esm', target: 'es2020',
+  loader: { '.jpg': 'dataurl', '.png': 'dataurl', '.json': 'json', '.bin': 'binary' },
+  alias: { three: path.resolve('tools/three-stub.mjs') }, logLevel: 'warning',
+});
+fs.writeFileSync(out, r.outputFiles[0].text);
+
+/* ---------- the page, with a few real metro tiles in it ---------- */
+const tiles = fs.readFileSync('src/metro/tiles.txt', 'utf8').trim().split('\n');
+const few = tiles.slice(0, 24).map((t, i) => `<script type="t" id="m${i}">${t}</script>`).join('\n');
+const html = fs.readFileSync('src/index.html', 'utf8').replace('<!--TILES-->', () => few);
+
+const vc = new VirtualConsole();
+const errors = [];
+vc.on('jsdomError', e => errors.push('jsdom: ' + e.message));
+const dom = new JSDOM(html, { url: 'http://localhost/', pretendToBeVisual: true, virtualConsole: vc });
+const win = dom.window;
+const put = (k, v) => { try { Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true }); } catch (e) { } };
+put('window', win); put('document', win.document); put('navigator', win.navigator);
+put('matchMedia', win.matchMedia ? win.matchMedia.bind(win) : () => ({ matches: false, addEventListener() { }, removeEventListener() { } }));
+put('HTMLCanvasElement', win.HTMLCanvasElement); put('Element', win.Element); put('HTMLElement', win.HTMLElement); put('Node', win.Node);
+put('getComputedStyle', win.getComputedStyle.bind(win));
+put('requestAnimationFrame', cb => setTimeout(() => cb(performance.now()), 0));
+put('localStorage', win.localStorage); put('CustomEvent', win.CustomEvent); put('Event', win.Event); put('KeyboardEvent', win.KeyboardEvent);
+put('location', win.location); put('devicePixelRatio', 1); put('innerWidth', 1280); put('innerHeight', 720);
+globalThis.self = win;
+globalThis.addEventListener = win.addEventListener.bind(win);
+globalThis.removeEventListener = win.removeEventListener.bind(win);
+
+/* a 2d canvas that accepts everything: the world's textures are drawn into these */
+const grad = { addColorStop() { } };
+const ctx = () => new Proxy({ canvas: { width: 1, height: 1 } }, {
+  get(t, k) {
+    if (k in t) return t[k];
+    if (k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createPattern') return () => grad;
+    if (k === 'measureText') return () => ({ width: 40 });
+    if (k === 'getImageData') return () => ({ data: new Uint8ClampedArray(4), width: 1, height: 1 });
+    if (k === 'putImageData' || k === 'drawImage' || k === 'fillRect' || k === 'fillText') return () => { };
+    return () => grad;
+  }, set(t, k, v) { t[k] = v; return true; },
+});
+win.HTMLCanvasElement.prototype.getContext = function () { if (!this._c) this._c = ctx(); return this._c; };
+win.HTMLCanvasElement.prototype.toDataURL = () => 'data:,';
+
+/* images: the artwork and signs are data urls, and jsdom will not decode them */
+win.focus = () => { };   /* jsdom has no window manager */
+
+put('Image', class {
+  constructor() { this.width = 64; this.height = 64; this.naturalWidth = 64; this.naturalHeight = 64; }
+  set src(v) { this._src = v; setTimeout(() => { try { this.onload && this.onload(); } catch (e) { errors.push('image: ' + e.message); } }, 0); }
+  get src() { return this._src; }
+});
+
+/* ---------- boot ---------- */
+const rows = () => { const r = win.document.querySelector('#load .rows'); return r ? r.textContent.replace(/\s+/g, ' ').trim() : '(no splash)'; };
+const t0 = Date.now();
+let boot = null;
+try {
+  await import(out);
+  for (let i = 0; i < 1200 && !(win.melbourne && win.melbourne.scene); i++) {
+    if (win.document.querySelector('#load .rows .err')) break;      // the splash reports a failed boot
+    await new Promise(r => setTimeout(r, 100));
+  }
+  boot = win.melbourne;
+} catch (e) {
+  console.log('BOOT THREW:', e && (e.stack || e.message));
+  console.log('splash said:', rows());
+  process.exit(1);
+}
+const ms = Date.now() - t0;
+if (!boot) { console.log('no window.melbourne after ' + ms + ' ms'); console.log('splash said:', rows()); process.exit(1); }
+
+let bad = 0;
+const T = (name, fn) => { try { fn(); console.log('PASS ' + name); } catch (e) { bad++; console.log('FAIL ' + name + ': ' + (e && e.message || e)); } };
+
+/* ---------- what was built ---------- */
+let meshes = 0, inst = 0, tris = 0, lights = 0;
+boot.scene.traverse(o => {
+  if (o.isLight) lights++;
+  if (!o.isMesh && !o.isLineSegments) return;
+  o.isInstancedMesh ? inst++ : meshes++;
+  const g = o.geometry; if (!g) return;
+  const n = g.index ? g.index.count : (g.attributes.position ? g.attributes.position.count : 0);
+  tris += (n / 3) * (o.isInstancedMesh ? o.count : 1);
+});
+console.log('built in ' + (ms / 1000).toFixed(1) + ' s: ' + (tris / 1000 | 0) + 'k tris, ' + meshes + ' meshes, ' + inst + ' instanced, ' + lights + ' lights');
+
+T('the world builds', () => {
+  if (tris < 50000) throw Error('only ' + (tris | 0) + ' triangles in the scene');
+  if (!boot.camera) throw Error('no camera');
+});
+T('the camera is at the player, at eye height', () => {
+  const P = boot.player, c = boot.camera;
+  const d = Math.hypot(c.position.x - P.x, c.position.z - P.z);
+  if (d > 1.2) throw Error('camera is ' + d.toFixed(2) + ' m from the player');
+  const h = c.position.y - P.y;
+  if (!(h > 1.2 && h < 2.1)) throw Error('eye is ' + h.toFixed(2) + ' m above his feet');
+});
+T('the keys walk the player forward', () => {
+  const P = boot.player, x = P.x, z = P.z;
+  boot.keys.u = 1;
+  for (let i = 0; i < 30; i++) boot.step(.05);
+  boot.keys.u = 0;
+  const d = Math.hypot(P.x - x, P.z - z);
+  if (!(d > 1)) throw Error('walking forward for 1.5 s moved him ' + d.toFixed(2) + ' m');
+});
+T('turning turns him', () => {
+  const P = boot.player, y = P.yaw;
+  boot.keys.r = 1;
+  for (let i = 0; i < 20; i++) boot.step(.05);
+  boot.keys.r = 0;
+  if (Math.abs(P.yaw - y) < .2) throw Error('holding right turned him ' + (P.yaw - y).toFixed(3) + ' rad');
+});
+T('no people, traffic or transport are drawn', () => {
+  const bad = [];
+  boot.scene.traverse(o => {
+    const n = o.name || '';
+    /* tram tracks and bike hoops are part of the map; a tram or a rider is not */
+    const vehicle = /^(police|avatar|pedestrian|people|crowd|metro_train|metro_tram|metro_cars|loop_train|taxi|scooter)/i.test(n) || /^(car|van)(:|$)/i.test(n) || (/train_|tram_/.test(n) && !/^ground:/.test(n));
+    if (!vehicle) return;
+    if (o.isInstancedMesh ? o.count > 0 : (o.isMesh || o.children.length > 0)) bad.push(n);
+  });
+  if (bad.length) throw Error('still drawing: ' + [...new Set(bad)].slice(0, 6).join(', '));
+});
+T('the wider network streams its tiles in', () => {
+  for (let i = 0; i < 80; i++) boot.step(.05);
+  let tiles = 0;
+  boot.scene.traverse(o => { if (/^metro_/.test(o.name || '')) tiles++; });
+  if (!tiles) throw Error('no metro tile was built around the player');
+  if (!(boot.metro && typeof boot.metro.far === 'function')) throw Error('metro has no far() to set the haze');
+});
+T('nothing threw while it ran', () => {
+  if (errors.length) throw Error(errors.slice(0, 3).join(' | '));
+});
+
+console.log(bad ? 'FAIL ' + bad : 'MAP OK');
+process.exit(bad ? 1 : 0);

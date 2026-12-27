@@ -1,6 +1,5 @@
 import { THREE, phys, clamp } from './core.js';
 import { LOW, LITE } from './quality.js';
-import { figure } from './people.js';
 /* Station fit-out: shops, kiosks, ticket machines, gates, lifts, signs and furniture.
    Everything shares one painted atlas and one unlit material, so a whole concourse is a single draw call.
    Local frame: x to the right and z towards somebody standing in front of the unit; a = 0 faces south, 90 deg faces east. */
@@ -56,10 +55,8 @@ export class Fit {
   box(x0, x1, y0, y1, z0, z1, C, s = 1, f = 'fklrt') { if (f.includes('f')) this.q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], C, [s * .84, s * .84, s * .97, s * .97]); if (f.includes('k')) this.q([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], C, [s * .74, s * .74, s * .86, s * .86]); if (f.includes('l')) this.q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], C, [s * .66, s * .66, s * .78, s * .78]); if (f.includes('r')) this.q([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], C, [s * .7, s * .7, s * .82, s * .82]); if (f.includes('t')) this.q([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], C, s); if (f.includes('b')) this.q([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], C, s * .55); return this; }
   wall(x0, z0, x1, z1, h = 3) { const a = this.xz(x0, z0), b = this.xz(x1, z1); phys.seg(a[0], a[1], b[0], b[1], this.o[1] - .5, this.o[1] + h, h > 2, this.u); }
   solid(x0, x1, z0, z1, h = 2) { this.wall(x0, z0, x1, z0, h); this.wall(x1, z0, x1, z1, h); this.wall(x1, z1, x0, z1, h); this.wall(x0, z1, x0, z0, h); }
-  /* a still person from the pedestrian models, coloured once; r turns them within the frame */
-  man(x, z, r = 0, k = 0, y = 0) {
-    const t = [0, 5, 2, 3, 8, 1, 7, 4][k % 8], f = FIG[t] || (FIG[t] = figure(t)), S = ['#f0c9a4', '#a8704a', '#d9a47a', '#7a4b32'][k % 4], T = ['#2f3d5c', '#b9473c', '#e4ddcc', '#3f7a5e', '#26282d'][(k * 7) % 5], B = ['#2a2d35', '#33475f', '#6a5f50'][k % 3], H = ['#2a1d16', '#5b3a22', '#16161a', '#8f8d8a'][(k * 3) % 4], A = ['#7a4a2c', '#2a2c30', '#b03a34'][k % 3], L = [S, T, t === 2 ? T : B, H, A, '#ffffff'].map(col), c = Math.cos(r), s = Math.sin(r), w = [.45, .85, .5], n0 = this.n, map = new Map();
-    for (let i = 0; i < f.i.length; i += 3) { if (f.a[f.i[i] * 2] > 5.5) continue; for (let j = 0; j < 3; j++) { const v = f.i[i + j]; let m = map.get(v); if (m === undefined) { const X = f.p[v * 3], Y = f.p[v * 3 + 1], Z = f.p[v * 3 + 2], nx = f.n[v * 3] * c + f.n[v * 3 + 2] * s, ny = f.n[v * 3 + 1], sh = clamp(.62 + .26 * ny + .16 * nx * w[0], .34, 1), K = L[Math.min(5, Math.round(f.a[v * 2]))]; m = this.n++; this.p.push(...this.P(x + X * c + Z * s, y + Y, z - X * s + Z * c)); this.t.push(W0[0], W0[1]); this.c.push(f.c[v * 3] * K.r * sh, f.c[v * 3 + 1] * K.g * sh, f.c[v * 3 + 2] * K.b * sh); map.set(v, m); } this.i.push(m); } } return this; }
+  /* people are gone from the map, so nothing here draws them */
+  man() { }
   /* sign panel, both sides unless one = 1; hung from the ceiling when drop is given */
   sign(t, x, y, z, w, bg = '#14202a', fg = '#ffffff', o = {}) { const h = o.h || w / 8, uv = label(t, bg, fg, o.al); this.box(x - w / 2, x + w / 2, y, y + h, z - .05, z + .05, bg, .8, 'lrtb'); this.pic(x - w / 2, x + w / 2, y, y + h, z + .055, uv); if (o.one) this.box(x - w / 2, x + w / 2, y, y + h, z - .05, z + .05, bg, .8, 'k'); else this.q([x + w / 2, y, z - .055], [x - w / 2, y, z - .055], [x - w / 2, y + h, z - .055], [x + w / 2, y + h, z - .055], '#fff', .95, uv); if (o.drop) for (const s of [-1, 1]) this.box(x + s * w * .38 - .02, x + s * w * .38 + .02, y + h, y + h + o.drop, z - .02, z + .02, '#8a9296', 1, 'fklr'); return this; }
   /* SHOP. o: t trade, n name, w, d, h, bg, fg, shell 1 = free standing pod, in 1 = walk-in store, back 1 = second front behind */

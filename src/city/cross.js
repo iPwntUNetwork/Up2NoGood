@@ -3,7 +3,6 @@ import { THREE, gth, phys, col, lerp, clamp, bbox, inRing, rng, letGo } from '..
 import { LOW } from '../quality.js';
 import { H } from './data.js';
 import { Mark } from './marks.js';
-import { trainSet } from '../vehicles.js';
 import { fitCross, fitRange } from './crossfit.js';
 const X = H.sx; if (X && H.rail) { /* tracks used by the running Loop trains hold no parked trains */ const Q = H.rail.rt.flatMap(r => r.p.filter(p => p[0] < -1330 && p[1] > -520 && p[1] < -200)); X.tr = X.tr.filter(t => !t.some(([x, z]) => Q.some((p, i) => { const q = Q[i + 1]; if (!q || Math.abs(p[1] - q[1]) > 30 || (p[1] - z) * (q[1] - z) > 0) return false; return Math.abs(p[0] + (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1] || 1) - x) < 2; }))); } const UV = [[.3, .3], [.3, .3], [.3, .3], [.3, .3]];
 export class S extends Mark {
@@ -114,9 +113,7 @@ export function initCross(city, scene) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t })); m.name = 'city_cross:signs'; group.add(m); city.cull.add([m], -1440, -340, 130, 14); }
   viaduct(city, put, gm); fitCross(group, city.cull);
   /* ---- standing trains */
-  const cars = []; for (const t of X.tr) t.forEach((c, k) => cars.push({ c, k, n: t.length, first: k === 0, last: k === t.length - 1 }));
-  for (const { c: [x, z, a] } of cars) { const ux = Math.cos(a), uz = Math.sin(a), P = (l, o) => [x + ux * l - uz * o, z + uz * l + ux * o]; phys.ring([P(-11.95, -1.5), P(11.95, -1.5), P(11.95, 1.5), P(-11.95, 1.5)], X.ry - .5, X.ry + 3.9, true); }
-  let sets = null; return { show(P) { fitRange(P); const d = Math.max(-1553 - P.x, P.x + 1350, -470 - P.z, P.z + 230, 0), on = d < (LOW ? 60 : 160); if (on && !sets) { sets = new THREE.Group(); sets.name = 'cross_trains'; for (const t of X.tr) { const m = trainSet(t.length); m.forEach((o, k) => { const [x, z, a] = t[k]; o.position.set(x, X.ry, z); o.rotation.set(0, -a, 0); sets.add(o); }); } group.add(sets); } if (sets) sets.visible = on; } };
+  return { show(P) { fitRange(P); } };
 }
 /* Collins Street over the railway: deck, kerbs, parapets, piers. Its roadway height comes from the survey. */
 function viaduct(city, put, gm) {
