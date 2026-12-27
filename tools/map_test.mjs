@@ -7,8 +7,8 @@
        npm i --no-save jsdom && node tools/map_test.mjs        (or: npm run test:map)
 
    Checks: it boots, it puts real geometry in the scene, the camera is where the player is, and the
-   keys walk the player. Prints PASS/FAIL per check, exits 1 on any failure, and dumps the boot log
-   from the splash page if the build throws. */
+   keys walk the player. Prints PASS/FAIL per check, exits 1 on any failure, and dumps the last thing
+   the page said if the build throws. */
 import { build } from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import fs from 'fs';
@@ -29,8 +29,10 @@ const few = tiles.slice(0, 24).map((t, i) => `<script type="t" id="m${i}">${t}</
 const html = fs.readFileSync('src/index.html', 'utf8').replace('<!--TILES-->', () => few);
 
 const vc = new VirtualConsole();
-const errors = [];
+const errors = [], said = [];
 vc.on('jsdomError', e => errors.push('jsdom: ' + e.message));
+vc.on('error', (...a) => said.push('console: ' + a.map(x => (x && x.message) || x).join(' ').slice(0, 200)));
+process.on('unhandledRejection', e => said.push('rejection: ' + String((e && (e.stack || e.message)) || e).split('\n')[0].slice(0, 200)));
 const dom = new JSDOM(html, { url: 'http://localhost/', pretendToBeVisual: true, virtualConsole: vc });
 const win = dom.window;
 const put = (k, v) => { try { Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true }); } catch (e) { } };
@@ -70,23 +72,24 @@ put('Image', class {
 });
 
 /* ---------- boot ---------- */
-const rows = () => { const r = win.document.querySelector('#load .rows'); return r ? r.textContent.replace(/\s+/g, ' ').trim() : '(no splash)'; };
+/* with no startup page the only place a failed boot can appear is the console, so keep the last of it */
+const why = () => (said.length ? said.slice(-2).join(' | ') : '(nothing reported)');
 const t0 = Date.now();
 let boot = null;
 try {
   await import(out);
   for (let i = 0; i < 1200 && !(win.melbourne && win.melbourne.scene); i++) {
-    if (win.document.querySelector('#load .rows .err')) break;      // the splash reports a failed boot
+    if (said.length && i > 30) break;                              // it has already said why it stopped
     await new Promise(r => setTimeout(r, 100));
   }
   boot = win.melbourne;
 } catch (e) {
   console.log('BOOT THREW:', e && (e.stack || e.message));
-  console.log('splash said:', rows());
+  console.log('the page said:', why());
   process.exit(1);
 }
 const ms = Date.now() - t0;
-if (!boot) { console.log('no window.melbourne after ' + ms + ' ms'); console.log('splash said:', rows()); process.exit(1); }
+if (!boot) { console.log('no window.melbourne after ' + ms + ' ms'); console.log('the page said:', why()); process.exit(1); }
 
 let bad = 0;
 const T = (name, fn) => { try { fn(); console.log('PASS ' + name); } catch (e) { bad++; console.log('FAIL ' + name + ': ' + (e && e.message || e)); } };
@@ -106,6 +109,13 @@ console.log('built in ' + (ms / 1000).toFixed(1) + ' s: ' + (tris / 1000 | 0) + 
 T('the world builds', () => {
   if (tris < 50000) throw Error('only ' + (tris | 0) + ' triangles in the scene');
   if (!boot.camera) throw Error('no camera');
+});
+T('nothing is in the way: no startup page, no overlay', () => {
+  if (win.document.getElementById('load')) throw Error('the splash is still in the page');
+  const fixed = [...win.document.body.children].filter(e => /fixed/.test(win.getComputedStyle(e).position));
+  const named = fixed.map(e => e.id || e.tagName).join(' ');
+  if (/load|splash/i.test(named)) throw Error('a startup overlay is in the body: ' + named);
+  if (!win.document.querySelector('canvas')) throw Error('the map did not put a canvas in the page');
 });
 T('the camera is at the player, at eye height', () => {
   const P = boot.player, c = boot.camera;
