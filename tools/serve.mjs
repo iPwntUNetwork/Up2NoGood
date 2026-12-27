@@ -27,14 +27,15 @@ function page() {
 const types = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', ico: 'image/x-icon' };
 
 http.createServer((req, res) => {
-  const url = decodeURIComponent((req.url || '/').split('?')[0]);
+  const url = decodeURIComponent((req.url || '/').split('?')[0]), t0 = Date.now(); let bytes = 0;
+  res.on('finish', () => console.log(new Date().toISOString().slice(11, 19) + ' ' + req.method + ' ' + url + ' ' + res.statusCode + ' ' + (bytes / 1e6).toFixed(2) + ' MB ' + (Date.now() - t0) + ' ms ' + String(req.headers['user-agent'] || '').slice(0, 40)));
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
 
   /* the page itself: the only thing that has to be served, and the only thing worth compressing */
   if (url === '/' || url === '/index.html') {
     const { raw, gz } = page();
     const take = /gzip/.test(req.headers['accept-encoding'] || '');
-    const body = take ? gz : raw;
+    const body = take ? gz : raw; bytes = body.length;
     res.writeHead(200, {
       'content-type': types.html, 'cache-control': 'no-store',
       'content-encoding': take ? 'gzip' : 'identity', 'content-length': body.length,
@@ -49,7 +50,7 @@ http.createServer((req, res) => {
   if (/^[\w./-]+$/.test(name) && !name.includes('..') && fs.existsSync(name) && fs.statSync(name).isFile()) {
     const ext = (name.split('.').pop() || '').toLowerCase();
     res.writeHead(200, { 'content-type': types[ext] || 'application/octet-stream', 'cache-control': 'no-store' });
-    res.end(fs.readFileSync(name));
+    const b = fs.readFileSync(name); bytes = b.length; res.end(b);
     return;
   }
   res.writeHead(404, { 'content-type': 'text/plain' }).end('not here: build it with npm run build');
