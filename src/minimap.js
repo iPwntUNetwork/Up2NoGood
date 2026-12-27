@@ -80,7 +80,7 @@ export function buildMinimap({ P, go }) {
   const back = document.createElement('div'); back.id = 'mmback'; back.hidden = true;
   const cv = document.createElement('canvas');
   const cap = document.createElement('div'); cap.className = 'cap'; cap.textContent = '';
-  const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'drag or arrow keys to scroll \u00b7 tap a street to respawn there';
+  const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'tap a street to respawn there \u00b7 drag or arrow keys to scroll';
   const shut = document.createElement('div'); shut.className = 'x'; shut.textContent = '\u00d7'; shut.setAttribute('role', 'button'); shut.setAttribute('aria-label', 'Close the map');
   box.append(cv, cap, hint, shut); document.body.append(back, box);
   const gcv = cv.getContext && cv.getContext('2d');
@@ -88,7 +88,7 @@ export function buildMinimap({ P, go }) {
   const SMALL = 380, WIDE = 1100;                /* metres across the circle when closed / the map when open */
   const view = { x: P.x, z: P.z };
   let U = 1;   /* device px per CSS px, reset in size() */
-  let ov = null, open = false, drag = null, moved = 0, last = 0, street = '', born = performance.now(), pid = null, capX = 1e9, capZ = 1e9, follow = true, hold = null, held = false;
+  let ov = null, open = false, drag = null, moved = 0, last = 0, street = '', born = performance.now(), pid = null, capX = 1e9, capZ = 1e9, follow = true;
   let labels = null;
   const span = () => open ? WIDE : SMALL;
   const dpr = () => Math.min(2, globalThis.devicePixelRatio || 1);
@@ -234,29 +234,27 @@ export function buildMinimap({ P, go }) {
     return [view.x + ((e.clientX - r.left) / (r.width || 1) - .5) * sp, view.z + ((e.clientY - r.top) / (r.height || 1) - .5) * sp];
   };
 
-  /* tap to respawn, hold to open the full map, drag to scroll */
+  /* one tap opens the map full screen; a tap on that respawns; a drag scrolls either size */
   cv.addEventListener('pointerdown', e => {
     e.preventDefault();
-    pid = e.pointerId; drag = [e.clientX, e.clientY, view.x, view.z]; moved = 0; held = false;
+    pid = e.pointerId; drag = [e.clientX, e.clientY, view.x, view.z]; moved = 0;
     try { cv.setPointerCapture(pid); } catch (_) { }
-    if (!open) hold = setTimeout(() => { hold = null; held = true; show(true); }, 420);
   });
   cv.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== pid) return;
     const r = cv.getBoundingClientRect(), sp = span();
     moved = Math.max(moved, Math.abs(e.clientX - drag[0]) + Math.abs(e.clientY - drag[1]));
-    if (moved > 7 && hold) { clearTimeout(hold); hold = null; }
     view.x = drag[2] - (e.clientX - drag[0]) / (r.width || 1) * sp;
     view.z = drag[3] - (e.clientY - drag[1]) / (r.height || 1) * sp;
     if (moved > 7) follow = false;
     clampView(); draw();
   });
   const end = e => {
-    if (hold) { clearTimeout(hold); hold = null; }
     if (!drag || (e && e.pointerId !== pid)) { drag = null; pid = null; return; }
     const was = moved, ev = e; drag = null; pid = null;
-    if (held) { held = false; return; }
-    if (was < 7 && ev) { const [wx, wz] = toWorld(ev); respawn(wx, wz); }
+    if (was >= 7 || !ev) return;                       /* that was a scroll, not a tap */
+    if (!open) { show(true); return; }                 /* one tap opens it full screen */
+    const [wx, wz] = toWorld(ev); respawn(wx, wz);     /* then a tap anywhere puts you there */
   };
   for (const n of ['pointerup', 'pointercancel', 'pointerleave']) cv.addEventListener(n, end);
   shut.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); show(false); });
@@ -290,6 +288,6 @@ export function buildMinimap({ P, go }) {
   size(); tick(born + 400);
   /* the box animates open, so measure again whenever it actually changes size (and after a rotation) */
   try { if (typeof ResizeObserver === 'function') new ResizeObserver(() => { size(); draw(); }).observe(box); } catch (e) { }
-  document.addEventListener('visibilitychange', () => { drag = null; pid = null; if (hold) { clearTimeout(hold); hold = null; } });
+  document.addEventListener('visibilitychange', () => { drag = null; pid = null; });
   return { get open() { return open; }, tick, draw, pan, respawn, show, close: () => show(false), get street() { return street; } };
 }
