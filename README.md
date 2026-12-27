@@ -115,20 +115,21 @@ closes both ends with bollards, puts in the seats and planter boxes that live th
 it with the department-store treatment above.
 
 ## The mini map
-`src/minimap.js` paints the whole city once into a 1024 square (`H.streets` at their real reserves, the
-Yarra at 46 m) and then hands a piece of it to a 132 px square in the top right corner, about eleven
-times a second — one `drawImage` and a heading arrow, so it costs the world's frame budget nothing.
+`src/minimap.js` paints the whole city once into a 1024 square and hands a piece of it to a 132 px square
+in the top right corner about eleven times a second — one `drawImage` and a heading arrow, so it costs the
+world's frame budget nothing. Built land is light and the roads sit darker, the way a street directory
+reads, so a block is never an empty hole; the Yarra is drawn at 46 m.
 
-- **closed:** north (grid) up, centred on the walker, heading arrow turning with him, the street he is
-  standing on named under it.
-- **tap it:** it opens to `min(88vmin, 560px)`. The arrow keys scroll it and dragging scrolls it; the
-  walker stands still while it is open, so the arrows do not do two jobs at once.
-- **tap a street:** you respawn there (the point is snapped to the nearest street, so you never land in
-  a wall or a roof), the map closes and the shadow bake follows you.
-- **✕, Escape or a tap outside** closes it with no move.
-
-The grid is drawn axis-aligned because the model is; the Hoddle Grid really sits 20.1° west of true
-north, so the north arrow leans that much east of straight up.
+- **tap it anywhere:** you respawn there. The point is snapped to the nearest street, so you never land in
+  a wall or on a roof, and the shadow bake follows you.
+- **drag it:** scrolls the map without moving you. Once you have walked away from where you left it, it
+  goes back to following you.
+- **the corner-bracket button** (top left of the widget) opens the full map: `min(88vmin, 560px)`, **arrow keys and
+  dragging scroll it**, tapping a street respawns, ✕ / Escape / a tap outside closes it. The walker stands
+  still while it is open, so the arrows do not do two jobs at once.
+- 620 m across when closed, 1.2 km when open, with a 200 m scale bar.
+- The grid is drawn axis-aligned because the model is; the Hoddle Grid really sits 20.1° west of true
+  north, so the north arrow leans that much east of straight up.
 
 ## Store addresses the register does not carry
 The City of Melbourne land-use register lists land uses, so department stores and shops inside shopping

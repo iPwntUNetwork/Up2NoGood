@@ -24,17 +24,17 @@ function overview() {
   if (!g) return null;
   const px = x => (x - X0) / MPP, pz = z => (z - Z0) / MPP;
   try {
-    g.fillStyle = '#2b3237'; g.fillRect(0, 0, OP, OP);
+    g.fillStyle = '#c3c8ca'; g.fillRect(0, 0, OP, OP);   /* built land: every block in the grid is built on */
     /* the Yarra */
     const rv = H.river || [];
     if (rv.length > 2) {
       g.beginPath(); g.moveTo(px(rv[0][0]), pz(rv[0][1]));
       for (let i = 1; i < rv.length; i++) g.lineTo(px(rv[i][0]), pz(rv[i][1]));
-      g.strokeStyle = '#31678c'; g.lineWidth = 46 / MPP; g.lineJoin = g.lineCap = 'round'; g.stroke();
+      g.strokeStyle = '#3f7ea6'; g.lineWidth = 46 / MPP; g.lineJoin = g.lineCap = 'round'; g.stroke();
     }
     /* streets: a dark casing and a light surface, so crossings read as junctions and the blocks stay dark */
     for (let pass = 0; pass < 2; pass++) {
-      g.strokeStyle = pass ? '#c9ced1' : '#11171a'; g.lineJoin = g.lineCap = 'round';
+      g.strokeStyle = pass ? '#7f898d' : '#a8aeb1';       /* roads sit darker than the blocks, as they do on a street directory */ g.lineJoin = g.lineCap = 'round';
       for (const [, kind, lines] of H.streets) {
         const w = (ROAD[kind] || 12) / MPP;
         g.lineWidth = pass ? Math.max(1.1, w) : Math.max(2.2, w + 2);
@@ -57,13 +57,15 @@ export function buildMinimap({ P, go }) {
   const cv = document.createElement('canvas');
   const cap = document.createElement('div'); cap.className = 'cap'; cap.textContent = '';
   const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'drag or arrow keys to scroll \u00b7 tap a street to respawn there';
+  const wide = document.createElement('div'); wide.className = 'big'; wide.setAttribute('role', 'button'); wide.setAttribute('aria-label', 'Open the full map');
+  wide.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>';
   const shut = document.createElement('div'); shut.className = 'x'; shut.textContent = '\u00d7'; shut.setAttribute('role', 'button'); shut.setAttribute('aria-label', 'Close the map');
-  box.append(cv, cap, hint, shut); document.body.append(back, box);
+  box.append(cv, cap, hint, wide, shut); document.body.append(back, box);
   const gcv = cv.getContext && cv.getContext('2d');
 
-  const SMALL = 300, WIDE = 780;                 /* metres across the map when closed / open */
+  const SMALL = 620, WIDE = 1200;                /* metres across the map when closed / open */
   const view = { x: P.x, z: P.z };
-  let ov = null, open = false, drag = null, moved = 0, last = 0, street = '', born = performance.now(), pid = null, capX = 1e9, capZ = 1e9;
+  let ov = null, open = false, drag = null, moved = 0, last = 0, street = '', born = performance.now(), pid = null, capX = 1e9, capZ = 1e9, follow = true;
   const span = () => open ? WIDE : SMALL;
   const dpr = () => Math.min(2, globalThis.devicePixelRatio || 1);
 
@@ -112,34 +114,43 @@ export function buildMinimap({ P, go }) {
       gcv.fillStyle = '#ffffff'; gcv.strokeStyle = '#0d1316'; gcv.lineWidth = Math.max(1, S * .009);
       gcv.fill(); gcv.stroke(); gcv.restore();
     }
-    /* true north, leaning the way the grid leans */
+    /* true north, leaning the way the grid leans; drawn in ink, because the map is light now */
+    const ink = '#1e2a32';
     gcv.save(); gcv.translate(S * .875, S * .1); gcv.rotate(NORTH);
     gcv.beginPath(); gcv.moveTo(0, -S * .042); gcv.lineTo(S * .026, S * .028); gcv.lineTo(0, S * .006); gcv.lineTo(-S * .026, S * .028); gcv.closePath();
-    gcv.fillStyle = 'rgba(238,244,247,.9)'; gcv.fill();
-    gcv.font = '700 ' + Math.round(S * .052) + 'px system-ui,sans-serif'; gcv.textAlign = 'center'; gcv.fillText('N', 0, S * .1);
+    gcv.strokeStyle = 'rgba(255,255,255,.85)'; gcv.lineWidth = Math.max(1.5, S * .012); gcv.stroke();
+    gcv.fillStyle = ink; gcv.fill();
+    gcv.font = '700 ' + Math.round(S * .055) + 'px system-ui,sans-serif'; gcv.textAlign = 'center';
+    gcv.fillStyle = 'rgba(255,255,255,.85)'; gcv.fillText('N', 0, S * .102);
+    gcv.fillStyle = ink; gcv.fillText('N', 0, S * .099);
     gcv.textAlign = 'left'; gcv.restore();
     if (!open) return;
     /* open: the centre of the map is the place you would land, so mark it */
-    gcv.strokeStyle = 'rgba(255,255,255,.8)'; gcv.lineWidth = Math.max(1, S * .006);
+    gcv.strokeStyle = 'rgba(255,255,255,.9)'; gcv.lineWidth = Math.max(2, S * .011);
     gcv.beginPath(); gcv.arc(S / 2, S / 2, S * .022, 0, Math.PI * 2); gcv.stroke();
-    /* a scale bar, 200 m */
+    gcv.strokeStyle = ink; gcv.lineWidth = Math.max(1, S * .005);
+    gcv.beginPath(); gcv.arc(S / 2, S / 2, S * .022, 0, Math.PI * 2); gcv.stroke();
+    /* a scale bar, 200 m, white under ink so it reads on a block or a road */
     const bl = 200 / sp * S;
-    gcv.strokeStyle = 'rgba(255,255,255,.85)'; gcv.lineWidth = Math.max(1.5, S * .007);
-    gcv.beginPath(); gcv.moveTo(S * .05, S * .94); gcv.lineTo(S * .05 + bl, S * .94); gcv.stroke();
-    gcv.fillStyle = '#eef4f7'; gcv.font = '600 ' + Math.round(S * .038) + 'px system-ui,sans-serif'; gcv.textBaseline = 'bottom';
-    gcv.fillText('200 m', S * .05, S * .925);
+    for (const [col, w] of [['rgba(255,255,255,.9)', Math.max(4, S * .017)], [ink, Math.max(2, S * .008)]]) {
+      gcv.strokeStyle = col; gcv.lineWidth = w;
+      gcv.beginPath(); gcv.moveTo(S * .05, S * .94); gcv.lineTo(S * .05 + bl, S * .94); gcv.stroke();
+    }
+    gcv.font = '600 ' + Math.round(S * .04) + 'px system-ui,sans-serif'; gcv.textBaseline = 'bottom';
+    gcv.fillStyle = 'rgba(255,255,255,.9)'; gcv.fillText('200 m', S * .05, S * .925);
+    gcv.fillStyle = ink; gcv.fillText('200 m', S * .05, S * .922);
   };
 
   const show = v => {
     open = !!v; box.classList.toggle('open', v); back.hidden = !v;
-    if (v) { view.x = P.x; view.z = P.z; clampView(); P.vx = P.vz = 0; }   /* he stops when the map opens */
+    if (v) { view.x = P.x; view.z = P.z; follow = true; clampView(); P.vx = P.vz = 0; }   /* he stops when the map opens */
     size(); draw();
   };
 
   /* respawn: hand the point to the walker, which snaps it to the nearest street and re-bakes around it */
   const respawn = (x, z) => {
     if (typeof go !== 'function' || !go(x, z)) return false;
-    view.x = P.x; view.z = P.z; show(false);
+    view.x = P.x; view.z = P.z; follow = true; show(false);
     return true;
   };
 
@@ -150,25 +161,26 @@ export function buildMinimap({ P, go }) {
 
   cv.addEventListener('pointerdown', e => {
     e.preventDefault();
-    if (!open) { show(true); return; }
     pid = e.pointerId; drag = [e.clientX, e.clientY, view.x, view.z]; moved = 0;
     try { cv.setPointerCapture(pid); } catch (_) { }
   });
   cv.addEventListener('pointermove', e => {
-    if (!open || !drag || e.pointerId !== pid) return;
+    if (!drag || e.pointerId !== pid) return;
     const r = cv.getBoundingClientRect(), sp = span();
     moved = Math.max(moved, Math.abs(e.clientX - drag[0]) + Math.abs(e.clientY - drag[1]));
     view.x = drag[2] - (e.clientX - drag[0]) / (r.width || 1) * sp;
     view.z = drag[3] - (e.clientY - drag[1]) / (r.height || 1) * sp;
+    if (moved > 7) follow = false;
     clampView(); draw();
   });
   const end = e => {
-    if (!open || !drag || (e && e.pointerId !== pid)) return;
+    if (!drag || (e && e.pointerId !== pid)) return;
     const was = moved, ev = e; drag = null; pid = null;
     if (was < 7 && ev) { const [wx, wz] = toWorld(ev); respawn(wx, wz); }
   };
   for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, end);
   shut.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); show(false); });
+  wide.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); show(true); });
   back.addEventListener('pointerdown', e => { e.preventDefault(); show(false); });
   addEventListener('keydown', e => { if (open && (e.key === 'Escape' || e.key === 'Esc')) { show(false); e.preventDefault(); } }, true);
   addEventListener('resize', () => { size(); draw(); });
@@ -181,7 +193,10 @@ export function buildMinimap({ P, go }) {
   };
 
   const tick = (now = performance.now()) => {
-    if (!open) { const k = Math.min(1, .18); view.x += (P.x - view.x) * k; view.z += (P.z - view.z) * k; }
+    if (!open) {
+      if (!follow && Math.hypot(P.x - view.x, P.z - view.z) > 420) follow = true;
+      if (follow) { const k = .18; view.x += (P.x - view.x) * k; view.z += (P.z - view.z) * k; }
+    }
     if (!ov && now - born > 350) ov = overview();
     if (now - last < 85) return;
     last = now; draw();
