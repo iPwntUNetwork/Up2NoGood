@@ -188,6 +188,13 @@ T('the shopfronts and street signs are on the map', () => {
   if (!sg) throw Error('no sign count on the world');
   if (sg.shops < 250) throw Error('only ' + sg.shops + ' real shops got a sign');
   if (sg.total < 450) throw Error('only ' + sg.total + ' signs in the atlas');
+  if (!(sg.fronts >= 300)) throw Error('only ' + sg.fronts + ' shopfronts were built');
+  const sf = boot.scene.getObjectByName('shopfronts');
+  if (!sf) throw Error('no shopfronts mesh in the scene');
+  let quads = 0, pieces = 0;
+  sf.traverse(o => { if (o.isMesh && o.geometry && o.geometry.index) { quads += o.geometry.index.count / 6; pieces++; } });
+  console.log('shopfronts: ' + sg.fronts + ' frontages, ' + (quads | 0) + ' panels in ' + pieces + ' meshes');
+  if (quads < sg.fronts * 3) throw Error('shopfronts look empty: ' + (quads | 0) + ' panels for ' + sg.fronts + ' frontages');
   const mesh = boot.scene.getObjectByName('signage');
   if (!mesh) throw Error('no signage mesh in the scene');
   const n = mesh.geometry.index ? mesh.geometry.index.count / 6 : 0;

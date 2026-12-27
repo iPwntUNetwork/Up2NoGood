@@ -96,6 +96,41 @@ export function buildProps(scene) {
       }
     }
   }
+  /* ---------- Bourke Street Mall ----------
+     Between Swanston and Elizabeth the street is not a road: it is paved across at footpath level, closed at
+     both ends with bollards, with the seats and planter boxes that live there and the mall's name on a green
+     post at each end. The tram tracks stay where they are: the 86 and 96 run through the mall. */
+  {
+    const X0 = -371, X1 = -146, Z0 = -452, Z1 = -428, NX = 18, NZ = 3;
+    for (let i = 0; i < NX; i++) {
+      const xa = lerp(X0, X1, i / NX), xb = lerp(X0, X1, (i + 1) / NX);
+      for (let j = 0; j < NZ; j++) {
+        const za = lerp(Z0, Z1, j / NZ), zb = lerp(Z0, Z1, (j + 1) / NZ), y = (a, b) => th(a, b) + .14;
+        B.quad('plain', [xa, y(xa, za), za], [xa, y(xa, zb), zb], [xb, y(xb, zb), zb], [xb, y(xb, za), za], j === 1 ? '#c9c3b6' : '#d2ccbf');
+      }
+    }
+    for (const [xe, dir] of [[X0 + 1.6, 1], [X1 - 1.6, -1]]) {                  /* bollards across each end */
+      for (let z = Z0 + 2; z < Z1 - 1; z += 2.9) {
+        const y = th(xe, z);
+        B.rev('metal', xe, z, [[.1, 0], [.1, .1], [.06, .13], [.055, .92], [.08, .96], [.075, 1.02], [.02, 1.05]], 8, '#3c4245', y);
+        phys.post(xe, z, .1);
+      }
+      const y = gy(X0 + 2, -434);
+      addSign('BOURKE STREET MALL', xe + dir * .1, y + 3.25, -434, dir > 0 ? 0 : Math.PI, 3.4, .52, '#1f5b3c', '#ffffff');
+      B.rev('metal', xe + dir * .08, -434, [[.05, 0], [.045, 3.1], [.03, 3.25]], 6, '#8a9296', y);
+      phys.post(xe + dir * .08, -434, .06);
+    }
+    for (let x = X0 + 18; x < X1 - 12; x += 26) {                                /* seats and planter boxes */
+      for (const [z, s] of [[Z1 - 3.2, 1], [Z0 + 3.2, -1]]) {
+        const y = th(x, z);
+        B.box('plain', x, y + .42, z, 1.9, .12, .52, '#7a6a55');                 /* seat */
+        B.box('metal', x, y + .08, z, 1.7, .34, .16, '#4a4f52');                 /* legs */
+        B.box('conc', x + 6, y + .05, z, 2.4, .55, 1.1, '#b4aea2');              /* planter */
+        B.box('plain', x + 6, y + .58, z, 2.2, .22, .95, '#4d7a3a');             /* planting */
+        phys.post(x, z, .3);
+      }
+    }
+  }
   D.build(scene); Sk.build(scene); Cr.build(scene); addSign('Hosier Lane', 28.3, th(29, 12.6) + 3.1, 12.95, 0, 1.5, .28, '#1f5b3c', '#ffffff');
   /* Fed Square + forecourt deck chairs, umbrellas */
   for (const [x, z, c] of [[-100, 118, '#e8b23c'], [-93, 124, '#d9574a'], [-78, 96, '#e8b23c'], [-74, 103, '#2f8f8f'], [-60, 128, '#d9574a'], [-50, 124, '#e8b23c'], [-42, 130, '#2f8f8f']]) { const y = gy(x, z); if (phys.near(x, z).some(o => o.t === 0 && Math.min(Math.hypot(o.ax - x, o.az - z), Math.hypot(o.bx - x, o.bz - z)) < 2)) continue; B.cyl('metal', x, y, z, .04, 2.6, '#e9e4d8', 6); B.rev('plain', x, z, [[1.5, 0], [.8, .32], [.02, .55]], 8, [c, shade(c, 1.1)], y + 2.2, 0, false); B.rev('plain', x, z, [[.02, .5], [1.5, -.01]], 8, shade(c, .8), y + 2.2, 0, false); B.cyl('wood', x, y + .7, z, .5, .05, '#c79a63', 10); phys.post(x, z, .5, -99, y + 1); }
