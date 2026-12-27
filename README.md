@@ -13,16 +13,17 @@
 
 ## Whole network (suburbs)
 - 4,056 map tiles of 384 m, about 340 m either side of every metropolitan train and tram track. V/Line and interstate lines are not included.
-- `src/metro/data.js` reads the tiles, `tile.js` draws one, `metro.js` loads them around the player and runs the trains and trams, `mapview.js` is the full-screen map.
+- `src/metro/data.js` reads the tiles, `tile.js` draws one, `metro.js` loads them around the walker.
 - `src/metro/tiles.txt` and `index.bin` are the packed data. Code changes need only `node tools/build.mjs`.
 - To make the data again (needs `pip install osmium duckdb` and about 1 GB of free memory; run one at a time): `metro_osm.py 1`, `metro_osm.py 2`, `metro_net.py`, `metro_dem.py`, `metro_fill.py`, `metro_fetch.py`, `metro_clip.py`, `metro_water.py`, `metro_banks.py`, `metro_rail.py`, `metro_bld.py`, `metro_pack.py`, `metro_index.py`. The inputs live in `data/.cache/metro/`, which snapshots leave out. Three of them (`ov.npz` building outlines, `c_trees.npz` council trees, `places.pkl` suburb names) came from one-off scripts that were not kept.
 - Shapes, tracks, roads and levels come from map and survey data. Building fronts are made up, and heights missing from the data are typical values.
 
-## For the game
-Write your game in `src/game.js`: `startGame(world)` runs once, `updateGame(dt, world)` runs every frame. `world` is the same object as `window.melbourne`.
-- `go("Box Hill")` or `go(x, z)` moves the player. North is negative z, units are metres.
-- `metro.routes`, `metro.stations`, `metro.position(route, seconds)`: services and where they are.
-- `rides`: Lime bikes and scooters. `nearest(x, z, r, type)`, `take(id)`, then each frame `h.set(x, y, z, heading, {steer, lean, pitch, travelled})`, then `h.park(x, z, heading)`. Speeds and hand, seat and foot points are in `rides.spec`. Notes are at the top of `src/city/rides.js`.
+## The map
+This is a map, not a game. There is no character, no traffic, no trains or trams, no bikes, no people and no items: you walk the streets and the stations yourself, first person, with nothing drawn for you.
+- Walk with the arrows or WASD, or the eight-way pad on a touch screen. Left and right turn on the spot, up and down walk. Drag anywhere on the picture to look round and up.
+- `src/main.js` is the whole application: it builds the world, walks the camera through it with `phys` collision, and streams the city and the metro tiles around it. There is no update loop to write; the frame is `move`, `view`, drawing.
+- `window.melbourne` is the world for poking at from the console: `scene`, `camera`, `renderer`, `player` (`x, y, z, yaw, pitch`), `physics`, `keys`, `step(dt)`, `metro`, `under`, `city`, `detail`, `occlusion`, `quality`. `go("Box Hill")` or `go(x, z)` puts the walker somewhere; north is negative z, units are metres.
+- `metro` gives the wider network: `stations`, `routes`, `far(P)` (distance to the built-up edge, which sets the haze) and `has(x, z)`.
 
 ## Phones and tablets
 - Every phone and tablet gets the LITE tier (`src/quality.js`): about 380 m of the city is held around the player and freed behind, textures are smaller, far trees are plain, shadows cover a smaller area. Computers get full quality. Force a tier with `?lite`, `?low` or `?high`.
@@ -30,7 +31,10 @@ Write your game in `src/game.js`: `startGame(world)` runs once, `updateGame(dt, 
 - Memory and speed checks: `node tools/mem.mjs phone` or `tablet`, `node tools/longwalk.mjs`, `node tools/what.mjs`, `node tools/crash_check.mjs`. Add nothing that grows as you travel without freeing it.
 
 ## Tests
-They need `npm ci` with the dev packages and `npx playwright install chromium`. The scripts hold the folder they were written in; from your copy run `sed -i "s#/home/user/melbourne#$PWD#g" tools/*.mjs tools/*.py` once.
+`node tools/map_test.mjs` (or `npm run test:map`) boots the whole map headless: it bundles `src/main.js` with three's renderer swapped for a recorder (`tools/three-stub.mjs`), puts the page in jsdom, builds the world and checks that it draws real geometry, that the camera is at the walker's eye height, that the keys walk and turn him and that the metro tiles stream in. It needs `npm ci` and `npm i --no-save jsdom`.
+`npm run test:cross` reads the packed Southern Cross model and checks the interior heights and handrails.
+
+The browser scripts need `npm ci` with the dev packages and `npx playwright install chromium`. The scripts hold the folder they were written in; from your copy run `sed -i "s#/home/user/melbourne#$PWD#g" tools/*.mjs tools/*.py` once.
 Run one at a time; two browsers together fail. `node tools/probe.mjs "$(cat tools/X.js)"` with `walk_metro`, `reach_metro`, `tap_check`, `rides_check`, `metro_grades` and others. `node tools/map_check.mjs` uses the map with real touches.
 
 ## Credits to show if this is published

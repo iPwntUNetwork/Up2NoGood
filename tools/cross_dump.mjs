@@ -53,7 +53,9 @@ if (process.argv.includes('--check')) {
   city.group.traverse(o => { if (o.isMesh && o.geometry) { names.add(o.name); const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
   const bad = [];
   for (const n of ['fit:cross_hall', 'fit:cross_boards', 'fit:cross_collins', 'fit:cross_bridge', 'fit:cross_spencer']) if (!names.has(n)) bad.push('no ' + n);
-  if (tris < 150000) bad.push('only ' + (tris | 0) + ' triangles: the station is thin');
+  /* the figures that used to fill the concourse are gone with the rest of the people, so the shell,
+     the floor and the fit-out are what is left to count */
+  if (tris < 60000) bad.push('only ' + (tris | 0) + ' triangles: the station is thin');
   const X = H.sx, foot = phys.ground(-1336.6, -429.6, 0), mid = phys.ground(-1342.5, -429.6, 2.6), top = phys.ground(-1348.3, -429.6, 5.1);
   console.log('triangles', tris | 0, 'meshes', names.size, 'fit groups', [...names].filter(n => n[0] === 'f' && n[1] === 'i').length);
   console.log('escalator foot', foot.toFixed(2), 'mid', mid.toFixed(2), 'top', top.toFixed(2), 'bridge', X.by.toFixed(2));
