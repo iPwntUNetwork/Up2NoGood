@@ -71,6 +71,26 @@ Collision and heights come from `melbourne.physics` (`phys.ray`, `seg`, `deck`, 
   to `/__say` on `npm run serve`, which logs it; nothing is shown when the map comes up.
 - Memory and speed checks: `node tools/mem.mjs phone` or `tablet`, `node tools/longwalk.mjs`, `node tools/what.mjs`, `node tools/crash_check.mjs`. Add nothing that grows as you travel without freeing it.
 
+## Scale
+`npm run test:scale` measures the model against real-world dimensions and prints each one beside what
+it should be. It reads `scale.reference.json`; the survey data (`city.bin`, `index.bin`) is taken as
+given, so what it checks is that the model puts those metres in the right place, and that the
+hand-modelled landmarks in `src/city/marks.js` never end up shorter than the survey building they stand
+in.
+
+| what | measured | real |
+| --- | --- | --- |
+| north–south street pitch | 231.7 m | 231.34 m (10-chain block + 1.5-chain street) |
+| Flinders St → La Trobe St | 933.1 m | ~930 m |
+| street reserve, Elizabeth / Russell / Collins / Lonsdale | 30.30–31.00 m | 30.18 m (1.5 chains) |
+| Yarra width across the CBD | 83.5–120.1 m | ~93 m mean |
+| metro tile edge / height cell | 384.00 m / 9.60 m | exact grid |
+
+To hold a landmark to a published height, add it to `landmarks` in `scale.reference.json` as
+`{ "st_patricks": 105 }` (metres above the ground it stands on) and the audit fails if the model is off
+by more than `landmarkTol`. `docs/blueprints.yaml` is the list of source registers this is meant to be
+filled from — those URLs are not reachable from a sandbox, so the numbers have to be typed in.
+
 ## Tests
 `node tools/map_test.mjs` (or `npm run test:map`) boots the whole map headless: it bundles `src/main.js` with three's renderer swapped for a recorder (`tools/three-stub.mjs`), puts the page in jsdom, builds the world and checks that it draws real geometry, that the camera is at the walker's eye height, that the keys walk and turn him and that the metro tiles stream in. It needs `npm ci` and `npm i --no-save jsdom`.
 `npm run test:lite` runs the same boot on the phone tier (`MAP_Q=?lite`). LITE is a different code path — less

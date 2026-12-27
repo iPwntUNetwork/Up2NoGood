@@ -6,7 +6,8 @@
     "test:map": "node tools/map_test.mjs",
     "test:cross": "node tools/cross_dump.mjs --check",
     "serve": "node tools/serve.mjs",
-    "test:lite": "MAP_Q=?lite node tools/map_test.mjs"
+    "test:lite": "MAP_Q=?lite node tools/map_test.mjs",
+    "test:scale": "node tools/scale_check.mjs"
   },
   "keywords": [],
   "author": "",
